@@ -7,20 +7,7 @@ completion code.
 
 Finished work is in the [changelog](CHANGELOG.md).
 
-## v1.7.0 — Pleasant Output (next)
-
-One public API addition: `TConsole.WriteErrorLn`.
-
-Implemented, unreleased:
-
-- Aligned help screens with value placeholders and inline defaults.
-- Errors on stderr, so pipelines receive only real output.
-- Short errors with typo suggestions and a help hint.
-- Reject `-n=value` instead of storing a wrong value.
-- Working cursor control in classic Windows consoles.
-- Diagrams that render on GitHub and on the documentation site.
-
-To decide before release:
+## Next 1.x — To Decide
 
 - Show help for nested groups and reject unknown options on groups. Today
   `repo --bogus` shows help and returns 0.
@@ -40,6 +27,7 @@ To decide before release:
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v1.7.0 | 2026-12-01 | Pleasant output: aligned help, short errors, stderr |
 | v1.6.2 | 2026-09-21 | Documentation publishing on DocSprout |
 | v1.6.1 | 2026-09-15 | Reserved version flags, alias ordering |
 | v1.6.0 | 2026-09-14 | Completion scripts extracted, tests grouped |
