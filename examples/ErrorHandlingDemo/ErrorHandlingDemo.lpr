@@ -65,7 +65,7 @@ begin
 
   if not GetParameterValue('--path', Path) then
   begin
-    TConsole.WriteLn('Error: Path is required', ccRed);
+    TConsole.WriteErrorLn('Error: Path is required', ccRed);
     Exit(1);
   end;
 

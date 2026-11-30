@@ -1,0 +1,236 @@
+unit Test_Output;
+
+{$mode objfpc}{$H+}{$J-}
+
+{ Covers what people read in the terminal: help layout and error messages. }
+
+interface
+
+uses
+  Classes, SysUtils, fpcunit, testregistry, CLI.Application, CLI.Command;
+
+type
+  TSilentCommand = class(TBaseCommand)
+  public
+    Executions: Integer;
+    function Execute: Integer; override;
+  end;
+
+  TOutputTests = class(TTestCase)
+  private
+    FApp: TCLIApplication;
+    FOutput: TStringList;
+    function RunTool(const Args: array of string): Integer;
+    procedure AssertShows(const Expected: string);
+    procedure AssertHides(const Unexpected: string);
+    { Returns the column at which Text starts on the line containing it. }
+    function ColumnOf(const Text: string): Integer;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure LongFlagsKeepAColumnGap;
+    procedure DescriptionsShareOneColumn;
+    procedure OversizedCaptionUsesItsOwnLine;
+    procedure FalseFlagDefaultIsHidden;
+    procedure GroupUsageShowsCommandPlaceholder;
+    procedure CompleteHelpListsFullPaths;
+    procedure ErrorsPointToHelpInsteadOfPrintingIt;
+    procedure TyposGetASuggestion;
+    procedure UnrelatedWordsGetNoSuggestion;
+    procedure ShortOnlyOptionIsNamedInErrors;
+    procedure RootOnlyAppReportsPositionalArgument;
+    procedure ShortEqualsFormIsRejected;
+    procedure ShortEqualsFormNeverPrintsItsValue;
+  end;
+
+implementation
+
+function TSilentCommand.Execute: Integer;
+begin
+  Inc(Executions);
+  Result := 0;
+end;
+
+procedure TOutputTests.SetUp;
+var
+  Repo, Clone: TSilentCommand;
+begin
+  FOutput := TStringList.Create;
+  FApp := TCLIApplication.Create('Tool', '1.0.0');
+  Repo := TSilentCommand.Create('repo', 'Repository commands');
+  Clone := TSilentCommand.Create('clone', 'Clone a repository');
+  Clone.AddUrlParameter('-u', '--url', 'Source', True);
+  Clone.AddStringParameter('', '--configuration-file', 'Settings');
+  Clone.AddFlag('-q', '--quiet', 'Say less');
+  Clone.AddIntegerParameter('-j', '', 'Jobs');
+  Repo.AddSubCommand(Clone);
+  FApp.RegisterCommand(Repo);
+end;
+
+procedure TOutputTests.TearDown;
+begin
+  FApp.Free;
+  FOutput.Free;
+end;
+
+function TOutputTests.RunTool(const Args: array of string): Integer;
+var
+  Values: TStringArray;
+  i: Integer;
+begin
+  Values := nil;
+  SetLength(Values, Length(Args));
+  for i := 0 to High(Args) do
+    Values[i] := Args[i];
+  FOutput.Clear;
+  Result := FApp.TestExecuteAndCapture(Values, FOutput);
+end;
+
+procedure TOutputTests.AssertShows(const Expected: string);
+begin
+  AssertTrue('Expected "' + Expected + '" in:' + LineEnding + FOutput.Text,
+    Pos(Expected, FOutput.Text) > 0);
+end;
+
+procedure TOutputTests.AssertHides(const Unexpected: string);
+begin
+  AssertEquals('Did not expect "' + Unexpected + '" in:' + LineEnding +
+    FOutput.Text, 0, Pos(Unexpected, FOutput.Text));
+end;
+
+function TOutputTests.ColumnOf(const Text: string): Integer;
+var
+  Line: string;
+begin
+  Result := 0;
+  for Line in FOutput do
+  begin
+    Result := Pos(Text, Line);
+    if Result > 0 then
+      Exit;
+  end;
+  Fail('Missing text: ' + Text);
+end;
+
+procedure TOutputTests.LongFlagsKeepAColumnGap;
+begin
+  RunTool(['repo', 'clone', '--help']);
+  AssertShows('--configuration-file <text>  Settings');
+end;
+
+procedure TOutputTests.DescriptionsShareOneColumn;
+begin
+  RunTool(['repo', 'clone', '--help']);
+  AssertEquals(ColumnOf('Settings'), ColumnOf('Source'));
+  AssertEquals(ColumnOf('Settings'), ColumnOf('Say less'));
+  AssertEquals(ColumnOf('Settings'), ColumnOf('Jobs'));
+
+  RunTool(['--help']);
+  AssertEquals(ColumnOf('Show this help message'),
+    ColumnOf('Output PowerShell completion script'));
+end;
+
+procedure TOutputTests.OversizedCaptionUsesItsOwnLine;
+var
+  Cmd: TSilentCommand;
+begin
+  Cmd := TSilentCommand.Create('wide', 'Wide options');
+  Cmd.AddFlag('', '--an-option-name-that-is-really-very-long', 'Wrapped');
+  Cmd.AddFlag('-s', '--small', 'Inline');
+  FApp.RegisterCommand(Cmd);
+  RunTool(['wide', '--help']);
+  AssertShows('really-very-long' + LineEnding);
+  AssertEquals(ColumnOf('Inline'), ColumnOf('Wrapped'));
+end;
+
+procedure TOutputTests.FalseFlagDefaultIsHidden;
+begin
+  RunTool(['repo', 'clone', '--help']);
+  AssertHides('default: false');
+end;
+
+procedure TOutputTests.GroupUsageShowsCommandPlaceholder;
+begin
+  RunTool(['repo', '--help']);
+  AssertShows('repo <command> [options]');
+end;
+
+procedure TOutputTests.CompleteHelpListsFullPaths;
+begin
+  RunTool(['--help-complete']);
+  AssertShows('  repo - Repository commands');
+  AssertShows('  repo clone - Clone a repository');
+end;
+
+procedure TOutputTests.ErrorsPointToHelpInsteadOfPrintingIt;
+begin
+  AssertEquals(1, RunTool(['repo', 'clone']));
+  AssertShows('Error: Required parameter "--url" not provided');
+  AssertShows('repo clone --help" for usage.');
+  AssertHides('Options:');
+end;
+
+procedure TOutputTests.TyposGetASuggestion;
+begin
+  AssertEquals(1, RunTool(['rep']));
+  AssertShows('Did you mean "repo"?');
+  AssertEquals('Swapped letters count as one typo', 1, RunTool(['repo', 'clnoe']));
+  AssertShows('Did you mean "clone"?');
+  AssertEquals(1, RunTool(['repo', 'clone', '--ulr', 'x']));
+  AssertShows('Did you mean "--url"?');
+  AssertEquals(1, RunTool(['repo', 'clone', '--quite']));
+  AssertShows('Did you mean "--quiet"?');
+end;
+
+procedure TOutputTests.UnrelatedWordsGetNoSuggestion;
+begin
+  AssertEquals(1, RunTool(['deploy']));
+  AssertHides('Did you mean');
+end;
+
+procedure TOutputTests.ShortOnlyOptionIsNamedInErrors;
+begin
+  AssertEquals(1, RunTool(['repo', 'clone', '--url', 'https://x', '-j', 'many']));
+  AssertShows('Error: Parameter "-j" must be an integer');
+end;
+
+procedure TOutputTests.RootOnlyAppReportsPositionalArgument;
+begin
+  FApp.Free;
+  FApp := TCLIApplication.Create('Tool', '1.0.0',
+    TSilentCommand.Create('', 'Default action'));
+  AssertEquals(1, RunTool(['Ada']));
+  AssertShows('Error: Unexpected positional argument "Ada"');
+  AssertHides('Commands:');
+end;
+
+procedure TOutputTests.ShortEqualsFormIsRejected;
+var
+  Cmd: TSilentCommand;
+begin
+  Cmd := TSilentCommand.Create('greet', 'Greet');
+  Cmd.AddStringParameter('-n', '--name', 'Name');
+  FApp.RegisterCommand(Cmd);
+  AssertEquals(1, RunTool(['greet', '-n=Ada']));
+  AssertShows('Error: Short option "-n" takes a separate value');
+  AssertEquals('Rejected input must not execute', 0, Cmd.Executions);
+  AssertEquals(0, RunTool(['greet', '-n', 'key=value']));
+  AssertEquals(0, RunTool(['greet', '--name=Ada']));
+end;
+
+procedure TOutputTests.ShortEqualsFormNeverPrintsItsValue;
+var
+  Cmd: TSilentCommand;
+begin
+  Cmd := TSilentCommand.Create('login', 'Log in');
+  Cmd.AddPasswordParameter('-p', '--password', 'Password');
+  FApp.RegisterCommand(Cmd);
+  FApp.DebugMode := True;
+  AssertEquals(1, RunTool(['login', '-p=hunter2']));
+  AssertHides('hunter2');
+end;
+
+initialization
+  RegisterTest(TOutputTests);
+end.

@@ -128,7 +128,7 @@ begin
   // URL is required - exit with error if missing
   if not GetParameterValue('--url', URL) then
   begin
-    TConsole.WriteLn('Error: URL is required', ccRed);
+    TConsole.WriteErrorLn('Error: URL is required', ccRed);
     Exit(1);  // Return error code
   end;
 
@@ -169,13 +169,13 @@ begin
   // Both name and URL are required
   if not GetParameterValue('--name', RemoteName) then
   begin
-    TConsole.WriteLn('Error: Remote name is required', ccRed);
+    TConsole.WriteErrorLn('Error: Remote name is required', ccRed);
     Exit(1);
   end;
 
   if not GetParameterValue('--url', RemoteURL) then
   begin
-    TConsole.WriteLn('Error: Remote URL is required', ccRed);
+    TConsole.WriteErrorLn('Error: Remote URL is required', ccRed);
     Exit(1);
   end;
 
@@ -196,7 +196,7 @@ begin
   // Name is required
   if not GetParameterValue('--name', RemoteName) then
   begin
-    TConsole.WriteLn('Error: Remote name is required', ccRed);
+    TConsole.WriteErrorLn('Error: Remote name is required', ccRed);
     Exit(1);
   end;
 
@@ -260,7 +260,7 @@ begin
     // Handle any unhandled exceptions
     on E: Exception do
     begin
-      TConsole.WriteLn('Error: ' + E.Message, ccRed);
+      TConsole.WriteErrorLn('Error: ' + E.Message, ccRed);
       ExitCode := 1;
     end;
   end;

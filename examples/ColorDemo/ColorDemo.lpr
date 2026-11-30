@@ -120,8 +120,7 @@ begin
     // Handle any errors with a red X symbol
     on E: Exception do
     begin
-      TConsole.Write('  ✘ ', ccRed);
-      TConsole.WriteLn('Error: ' + E.Message, ccRed);
+      TConsole.WriteErrorLn('  ✘ Error: ' + E.Message, ccRed);
       Result := 1;  // Return error code
     end;
   end;
@@ -152,7 +151,7 @@ begin
     // Handle any fatal errors during setup
     on E: Exception do
     begin
-      TConsole.WriteLn('Fatal Error: ' + E.Message, ccRed);
+      TConsole.WriteErrorLn('Fatal Error: ' + E.Message, ccRed);
       ExitCode := 1;
     end;
   end;

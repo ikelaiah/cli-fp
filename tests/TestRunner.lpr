@@ -3,7 +3,8 @@ program TestRunner;
 {$mode objfpc}{$H+}{$J-}
 
 uses
-  Classes, consoletestrunner, TestCase, Test_Completion_Scripts, Test_Release_161;
+  Classes, consoletestrunner, TestCase, Test_Completion_Scripts,
+  Test_Release_161, Test_Output;
 
 type
 

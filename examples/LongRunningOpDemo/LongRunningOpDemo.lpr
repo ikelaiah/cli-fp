@@ -77,7 +77,7 @@ type
       // Get path parameters
       if not GetParameterValue('--input', InputDir) then
       begin
-        TConsole.WriteLn('Error: Input directory is required', ccRed);
+        TConsole.WriteErrorLn('Error: Input directory is required', ccRed);
         Exit(1);
       end;
       

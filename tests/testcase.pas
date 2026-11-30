@@ -793,7 +793,7 @@ begin
     AssertTrue('General help should label required options',
       Pos('(required)', Output.Text) > 0);
     AssertTrue('General help should include option defaults',
-      Pos('Default: json', Output.Text) > 0);
+      Pos('(default: json)', Output.Text) > 0);
     AssertTrue('General help should list command descriptions',
       Pos('Deploy the current release', Output.Text) > 0);
   finally
@@ -823,7 +823,7 @@ begin
     AssertTrue('Command help should include option descriptions',
       Pos('Retry count', Output.Text) > 0);
     AssertTrue('Command help should include option defaults',
-      Pos('Default: 3', Output.Text) > 0);
+      Pos('(default: 3)', Output.Text) > 0);
   finally
     Output.Free;
     App.Free;
@@ -877,7 +877,7 @@ begin
     AssertTrue('Command help should include option descriptions',
       Pos('Name to greet', Output.Text) > 0);
     AssertTrue('Command help should include the documented default',
-      Pos('Default: World', Output.Text) > 0);
+      Pos('(default: World)', Output.Text) > 0);
   finally
     Output.Free;
     App.Free;

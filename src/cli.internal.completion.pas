@@ -28,7 +28,7 @@ type
     FCommands: TCommandArray;
     function FindCommand(const Name: string): ICommand;
     procedure AddGlobalFlags(const Suggestions: TStrings;
-      const Prefix: string; const IncludeExtended, Standalone: Boolean);
+      const Prefix: string; const AtRoot: Boolean);
     procedure AddCommandFlags(const Suggestions: TStrings;
       const Command: ICommand; const Prefix: string);
     procedure AddParameterValues(const Suggestions: TStrings;
@@ -70,37 +70,26 @@ begin
 end;
 
 procedure TCLICompletionEngine.AddGlobalFlags(const Suggestions: TStrings;
-  const Prefix: string; const IncludeExtended, Standalone: Boolean);
-begin
-  if Standalone then
+  const Prefix: string; const AtRoot: Boolean);
+const
+  RootFlags: array[0..6] of string = ('--help', '--help-complete',
+    '--version', '--completion-file', '--completion-file-pwsh', '-h', '-v');
+  CommandFlags: array[0..3] of string = ('--help', '-h', '--version', '-v');
+
+  procedure AddMatches(const Flags: array of string);
+  var
+    Flag: string;
   begin
-    if StartsStr(LowerCase(Prefix), '--help') then Suggestions.Add('--help');
-    if StartsStr(LowerCase(Prefix), '--help-complete') then
-      Suggestions.Add('--help-complete');
-    if StartsStr(LowerCase(Prefix), '--version') then
-      Suggestions.Add('--version');
-    if StartsStr(LowerCase(Prefix), '--completion-file') then
-      Suggestions.Add('--completion-file');
-    if StartsStr(LowerCase(Prefix), '--completion-file-pwsh') then
-      Suggestions.Add('--completion-file-pwsh');
-    if StartsStr(LowerCase(Prefix), '-h') then Suggestions.Add('-h');
-    if StartsStr(LowerCase(Prefix), '-v') then Suggestions.Add('-v');
-    Exit;
+    for Flag in Flags do
+      if StartsText(Prefix, Flag) then
+        Suggestions.Add(Flag);
   end;
 
-  if StartsStr(LowerCase(Prefix), '--help') then Suggestions.Add('--help');
-  if StartsStr(LowerCase(Prefix), '-h') then Suggestions.Add('-h');
-  if StartsStr(LowerCase(Prefix), '--version') then Suggestions.Add('--version');
-  if StartsStr(LowerCase(Prefix), '-v') then Suggestions.Add('-v');
-  if IncludeExtended then
-  begin
-    if StartsStr(LowerCase(Prefix), '--help-complete') then
-      Suggestions.Add('--help-complete');
-    if StartsStr(LowerCase(Prefix), '--completion-file') then
-      Suggestions.Add('--completion-file');
-    if StartsStr(LowerCase(Prefix), '--completion-file-pwsh') then
-      Suggestions.Add('--completion-file-pwsh');
-  end;
+begin
+  if AtRoot then
+    AddMatches(RootFlags)
+  else
+    AddMatches(CommandFlags);
 end;
 
 procedure TCLICompletionEngine.AddCommandFlags(const Suggestions: TStrings;
@@ -117,8 +106,7 @@ begin
       StartsStr(LowerCase(Prefix), LowerCase(Param.ShortFlag)) then
       Suggestions.Add(Param.ShortFlag);
   end;
-  AddGlobalFlags(Suggestions, Prefix, Command = FRootCommand,
-    Command = FRootCommand);
+  AddGlobalFlags(Suggestions, Prefix, Command = FRootCommand);
 end;
 
 procedure TCLICompletionEngine.AddParameterValues(const Suggestions: TStrings;
@@ -271,7 +259,7 @@ begin
 
   if StartsStr('-', Tokens[0]) and not Assigned(FRootCommand) then
   begin
-    AddGlobalFlags(Result, Tokens[0], True, True);
+    AddGlobalFlags(Result, Tokens[0], True);
     Result.Add(':' + IntToStr(Directive));
     Exit;
   end;
