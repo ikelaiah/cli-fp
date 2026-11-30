@@ -2,12 +2,13 @@ unit Test_Output;
 
 {$mode objfpc}{$H+}{$J-}
 
-{ Covers what people read in the terminal: help layout and error messages. }
+{ Covers what people read in the terminal: help layout, errors, and spinners. }
 
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, CLI.Application, CLI.Command;
+  {$IFDEF WINDOWS}Windows, {$ENDIF}Classes, SysUtils, fpcunit, testregistry,
+  CLI.Application, CLI.Command, CLI.Interfaces, CLI.Progress;
 
 type
   TSilentCommand = class(TBaseCommand)
@@ -47,6 +48,10 @@ type
     procedure GroupAcceptsItsOwnOptions;
     procedure GroupRejectsMalformedOptions;
     procedure NestedErrorsNameTheFullPath;
+    procedure RedirectedSpinnerWritesUtf8;
+    {$IFDEF WINDOWS}
+    procedure ConsoleSpinnerIgnoresCodePages;
+    {$ENDIF}
   end;
 
 implementation
@@ -297,6 +302,87 @@ begin
   AssertEquals(1, RunTool(['team', 'member', 'stray']));
   AssertShows('Unknown subcommand "stray" for team member');
 end;
+
+procedure TOutputTests.RedirectedSpinnerWritesUtf8;
+const
+  DotsFrame = #$E2#$A0#$8B;
+var
+  Spinner: IProgressIndicator;
+  SavedOutput: Text;
+  FileName: string;
+begin
+  FileName := GetTempFileName(GetTempDir, 'cli-fp-spinner-');
+  SavedOutput := Output;
+  AssignFile(Output, FileName);
+  Rewrite(Output);
+  try
+    Spinner := CreateSpinner(ssDots);
+    Spinner.Start;
+    Spinner.Update(0, 'Working');
+    Spinner.Stop;
+  finally
+    Close(Output);
+    Output := SavedOutput;
+  end;
+  try
+    FOutput.LoadFromFile(FileName);
+    AssertShows(DotsFrame + ' Working');
+  finally
+    DeleteFile(FileName);
+  end;
+end;
+
+{$IFDEF WINDOWS}
+procedure TOutputTests.ConsoleSpinnerIgnoresCodePages;
+const
+  FirstFrames: array[TSpinnerStyle] of Word =
+    ($280B, Ord('-'), $25D0, $25F0, $2190, $2801, $258F);
+  LegacyCodePage = 437;
+var
+  Style: TSpinnerStyle;
+  Spinner: IProgressIndicator;
+  Screen, SavedHandle: THandle;
+  Security: TSecurityAttributes;
+  SavedCodePage: TSystemCodePage;
+  Origin: TCoord;
+  Shown: array[0..2] of WideChar;
+  Count: DWORD;
+begin
+  Security := Default(TSecurityAttributes);
+  Security.nLength := SizeOf(Security);
+  Screen := CreateConsoleScreenBuffer(GENERIC_READ or GENERIC_WRITE, 0, Security,
+    CONSOLE_TEXTMODE_BUFFER, nil);
+  if Screen = INVALID_HANDLE_VALUE then
+    Ignore('Needs a console');
+  Flush(Output);
+  SavedHandle := TTextRec(Output).Handle;
+  SavedCodePage := GetTextCodePage(Output);
+  try
+    Origin.X := 0;
+    Origin.Y := 0;
+    for Style := Low(TSpinnerStyle) to High(TSpinnerStyle) do
+    begin
+      SetConsoleCursorPosition(Screen, Origin);
+      TTextRec(Output).Handle := Screen;
+      SetTextCodePage(Output, LegacyCodePage);
+      Spinner := CreateSpinner(Style);
+      Spinner.Start;
+      Spinner.Update(0, 'x');
+      Flush(Output);
+      TTextRec(Output).Handle := SavedHandle;
+      SetTextCodePage(Output, SavedCodePage);
+
+      ReadConsoleOutputCharacterW(Screen, @Shown[0], Length(Shown), Origin, Count);
+      AssertEquals('Symbol', FirstFrames[Style], Ord(Shown[0]));
+      AssertEquals('Caption follows the symbol', 'x', string(Shown[2]));
+    end;
+  finally
+    TTextRec(Output).Handle := SavedHandle;
+    SetTextCodePage(Output, SavedCodePage);
+    CloseHandle(Screen);
+  end;
+end;
+{$ENDIF}
 
 initialization
   RegisterTest(TOutputTests);
