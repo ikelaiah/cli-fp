@@ -111,8 +111,12 @@ type
     { Selects the root or named command and resolves its subcommand path. }
     function SelectCurrentCommand: Boolean;
 
-    { Shows requested or implicit command help. }
+    { Shows command help when it was requested. }
     function HandleCurrentCommandHelp: Boolean;
+
+    { True when a top-level command has subcommands, so running it alone only
+      shows help }
+    function CurrentCommandIsGroup: Boolean;
 
     { Parses, validates, and executes FCurrentCommand. }
     function ExecuteCurrentCommand: Integer;
@@ -132,6 +136,10 @@ type
       @returns ICommand if found, nil if not found }
     function FindCommand(const Name: string): ICommand;
     
+    { Reports the first parsed option the current command does not define
+      @returns True if every option is known }
+    function OptionsAreKnown: Boolean;
+
     { Validates current command parameters
       Checks required parameters and unknown flags
       @returns True if validation passes, False otherwise }
@@ -588,7 +596,7 @@ begin
     if not Assigned(SubCmd) then
     begin
       WriteError('Unknown subcommand "' + SubCmdName + '" for ' +
-        CurrentCmd.Name);
+        CurrentCommandPath);
       WriteSuggestion(SubCmdName, CommandNames(CurrentCmd.SubCommands));
       WriteErrorOutput('Available subcommands: ' +
         string.Join(', ', CommandNames(CurrentCmd.SubCommands)));
@@ -618,14 +626,13 @@ begin
         ShowCommandHelp(FCurrentCommand);
       Exit;
     end;
-
-  if (FCurrentCommand <> FRootCommand) and
-    (Length(FCurrentCommand.SubCommands) > 0) and (FParamStartIndex = 2) then
-  begin
-    ShowCommandHelp(FCurrentCommand);
-    Exit;
-  end;
   Result := False;
+end;
+
+function TCLIApplication.CurrentCommandIsGroup: Boolean;
+begin
+  Result := (FCurrentCommand <> FRootCommand) and
+    (Length(FCurrentCommand.SubCommands) > 0) and (FParamStartIndex = 2);
 end;
 
 function TCLIApplication.ExecuteArguments: Integer;
@@ -665,6 +672,14 @@ var
 begin
   if not ParseCommandLine then
     Exit(1);
+
+  if CurrentCommandIsGroup then
+  begin
+    if not OptionsAreKnown then
+      Exit(1);
+    ShowCommandHelp(FCurrentCommand);
+    Exit(0);
+  end;
 
   if Supports(FCurrentCommand, ICommandParameterReceiver, ParameterReceiver) then
     ParameterReceiver.SetParsedParams(FParsedParams);
@@ -854,25 +869,15 @@ begin
   Result.Add('-v');
 end;
 
-{ ValidateCommand: Checks if all parameters are valid
-  Verifies:
-  - All parameters are recognized
-  - Required parameters are provided
-  - Parameter values are present when needed
-  @returns True if validation passes, False if any check fails }
-function TCLIApplication.ValidateCommand: Boolean;
+function TCLIApplication.OptionsAreKnown: Boolean;
 var
-  Param: ICommandParameter;
-  Value: string;
-  HasValue: Boolean;
   ValidFlags: TStringList;
   i: Integer;
-  Flag, Problem: string;
+  Flag: string;
 begin
   Result := True;
   ValidFlags := GetValidParameterFlags;
   try
-    // Check for unknown parameters
     for i := 0 to FParsedParams.Count - 1 do
     begin
       Flag := FParsedParams.Names[i];
@@ -884,33 +889,50 @@ begin
         Exit(False);
       end;
     end;
-
-    // Validate required parameters and their values
-    for Param in FCurrentCommand.Parameters do
-    begin
-      // Check both long and short flags
-      HasValue := GetParameterValue(Param, Value);
-      
-      if Param.Required and not HasValue then
-      begin
-        WriteError('Required parameter "' + DisplayFlag(Param) + '" not provided');
-        WriteHelpHint;
-        Exit(False);
-      end;
-
-      if HasValue then
-        Problem := ParameterValueError(Param, Value)
-      else
-        Problem := '';
-      if Problem <> '' then
-      begin
-        WriteError(Problem);
-        WriteHelpHint;
-        Exit(False);
-      end;
-    end;
   finally
     ValidFlags.Free;
+  end;
+end;
+
+{ ValidateCommand: Checks if all parameters are valid
+  Verifies:
+  - All parameters are recognized
+  - Required parameters are provided
+  - Parameter values are present when needed
+  @returns True if validation passes, False if any check fails }
+function TCLIApplication.ValidateCommand: Boolean;
+var
+  Param: ICommandParameter;
+  Value: string;
+  HasValue: Boolean;
+  Problem: string;
+begin
+  Result := OptionsAreKnown;
+  if not Result then
+    Exit;
+
+  for Param in FCurrentCommand.Parameters do
+  begin
+    // Check both long and short flags
+    HasValue := GetParameterValue(Param, Value);
+
+    if Param.Required and not HasValue then
+    begin
+      WriteError('Required parameter "' + DisplayFlag(Param) + '" not provided');
+      WriteHelpHint;
+      Exit(False);
+    end;
+
+    if HasValue then
+      Problem := ParameterValueError(Param, Value)
+    else
+      Problem := '';
+    if Problem <> '' then
+    begin
+      WriteError(Problem);
+      WriteHelpHint;
+      Exit(False);
+    end;
   end;
 end;
 

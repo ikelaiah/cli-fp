@@ -42,6 +42,11 @@ type
     procedure RootOnlyAppReportsPositionalArgument;
     procedure ShortEqualsFormIsRejected;
     procedure ShortEqualsFormNeverPrintsItsValue;
+    procedure GroupWithoutArgumentsShowsHelp;
+    procedure GroupRejectsUnknownOptions;
+    procedure GroupAcceptsItsOwnOptions;
+    procedure GroupRejectsMalformedOptions;
+    procedure NestedErrorsNameTheFullPath;
   end;
 
 implementation
@@ -229,6 +234,68 @@ begin
   FApp.DebugMode := True;
   AssertEquals(1, RunTool(['login', '-p=hunter2']));
   AssertHides('hunter2');
+end;
+
+procedure TOutputTests.GroupWithoutArgumentsShowsHelp;
+var
+  Group: TSilentCommand;
+begin
+  AssertEquals(0, RunTool(['repo']));
+  AssertShows('repo <command> [options]');
+
+  Group := TSilentCommand.Create('team', 'Team commands');
+  Group.AddStringParameter('-n', '--name', 'Team name', True);
+  Group.AddSubCommand(TSilentCommand.Create('list', 'List teams'));
+  FApp.RegisterCommand(Group);
+  AssertEquals('Help does not need required options', 0, RunTool(['team']));
+  AssertShows('team <command> [options]');
+  AssertEquals('Groups only show help', 0, Group.Executions);
+end;
+
+procedure TOutputTests.GroupRejectsUnknownOptions;
+begin
+  AssertEquals(1, RunTool(['repo', '--bogus']));
+  AssertShows('Error: Unknown parameter "--bogus"');
+  AssertShows('repo --help" for usage.');
+  AssertHides('Usage:');
+
+  AssertEquals('Help wins over an unknown option', 0,
+    RunTool(['repo', '--bogus', '--help']));
+  AssertEquals('Version wins over an unknown option', 0,
+    RunTool(['repo', '--bogus', '--version']));
+end;
+
+procedure TOutputTests.GroupAcceptsItsOwnOptions;
+var
+  Group: TSilentCommand;
+begin
+  Group := TSilentCommand.Create('team', 'Team commands');
+  Group.AddFlag('-q', '--quiet', 'Say less');
+  Group.AddSubCommand(TSilentCommand.Create('list', 'List teams'));
+  FApp.RegisterCommand(Group);
+  AssertEquals(0, RunTool(['team', '--quiet']));
+  AssertShows('team <command> [options]');
+  AssertEquals(1, RunTool(['team', '--quite']));
+  AssertShows('Did you mean "--quiet"?');
+end;
+
+procedure TOutputTests.GroupRejectsMalformedOptions;
+begin
+  AssertEquals(1, RunTool(['repo', '-x=1']));
+  AssertShows('Error: Short option "-x" takes a separate value');
+end;
+
+procedure TOutputTests.NestedErrorsNameTheFullPath;
+var
+  Team, Member: TSilentCommand;
+begin
+  Team := TSilentCommand.Create('team', 'Team commands');
+  Member := TSilentCommand.Create('member', 'Member commands');
+  Member.AddSubCommand(TSilentCommand.Create('list', 'List members'));
+  Team.AddSubCommand(Member);
+  FApp.RegisterCommand(Team);
+  AssertEquals(1, RunTool(['team', 'member', 'stray']));
+  AssertShows('Unknown subcommand "stray" for team member');
 end;
 
 initialization

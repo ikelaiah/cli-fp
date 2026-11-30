@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A top-level group ignored unknown or malformed options: `repo --bogus` showed
+  help and returned 0. It now reports the error and returns 1. `repo` alone
+  still shows help and returns 0.
+- Unknown-subcommand errors below a nested group name the full path.
+
 ## [1.7.0] - 2026-12-01
 
 ### Added

@@ -9,8 +9,7 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 ## Next 1.x — To Decide
 
-- Show help for nested groups and reject unknown options on groups. Today
-  `repo --bogus` shows help and returns 0.
+- Show help for nested groups automatically, as for top-level groups.
 - Check Unicode spinners on Windows systems without a UTF-8 code page.
 
 ## v2.0.0 — Make Execution State Explicit
