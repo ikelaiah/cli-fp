@@ -21,11 +21,40 @@ colours, spinners, and progress bars—without third-party runtime dependencies.
 
 <p align="center"><em>Colours, framed panels, spinners, and status glyphs — all from the framework.</em></p>
 
-<p align="center">
-  <img src="docs/images/colordemo-help.png" alt="Generated help output: usage, commands, global options, and examples with coloured section headers" width="820">
-</p>
+Help is generated from your command tree:
 
-<p align="center"><em>Help output is generated from your command tree, with grouped options and examples.</em></p>
+```console
+$ ./SubCommandDemo repo clone --help
+Usage: SubCommandDemo repo clone [options]
+
+Clone a repository
+
+Options:
+  -u, --url <url>      Repository URL (must be a valid URL) (required)
+  -p, --path <path>    Target path
+  -b, --branch <text>  Branch to clone (default: main)
+  -d, --depth <text>   Clone depth (default: full)
+
+Built-in options:
+  -h, --help     Show command help
+  -v, --version  Show application version information
+```
+
+Mistakes get a short answer:
+
+```console
+$ ./SubCommandDemo repo clnoe
+Error: Unknown subcommand "clnoe" for repo
+Did you mean "clone"?
+Available subcommands: init, clone, remote
+Run "SubCommandDemo repo --help" for usage.
+```
+
+## How it works
+
+![Select a command, read options, validate, then run your Execute method](docs/images/how-it-works.svg)
+
+You write the purple box. cli-fp does the rest.
 
 ## Prerequisites
 

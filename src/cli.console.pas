@@ -29,12 +29,24 @@ type
   TConsole = class
   private
     class var FDefaultAttr: Word;  // Stores initial console attributes
+{$IFDEF WINDOWS}
+    class var FOriginalMode: LongWord;  // Console mode to restore on exit
+    class var FModeChanged: Boolean;    // True when we enabled ANSI support
+    class var FAnsiSupported: Boolean;  // True when the console accepts ANSI
+{$ENDIF}
     
     { Initializes console settings
       Called automatically in initialization section
       Platform-specific: Stores initial attributes on Windows }
     class procedure InitConsole;
     class function ColorsEnabled: Boolean;
+    class function ErrorColorsEnabled: Boolean;
+
+    { True when the terminal understands ANSI cursor sequences }
+    class function AnsiEnabled: Boolean;
+{$IFDEF WINDOWS}
+    class procedure RestoreConsole;
+{$ENDIF}
   public
     { Sets text foreground color
       @param Color The color to set for subsequent text output }
@@ -93,21 +105,69 @@ type
       @param Text The text to write
       @param FgColor The color to use for the text }
     class procedure WriteLn(const Text: string; const FgColor: TConsoleColor); overload;
+
+    { Writes a line to stderr, so redirected output stays free of messages
+      @param Text The text to write }
+    class procedure WriteErrorLn(const Text: string); overload;
+
+    { Writes a colored line to stderr
+      @param Text The text to write
+      @param FgColor The color to use for the text }
+    class procedure WriteErrorLn(const Text: string; const FgColor: TConsoleColor); overload;
   end;
 
 implementation
 
 uses
-  SysUtils,
-  CLI.Internal.Text,
+  SysUtils, {$IFDEF WINDOWS}Windows{$ELSE}termio{$ENDIF}, CLI.Internal.Text;
+
 {$IFDEF WINDOWS}
-  Windows;
+const
+  EnableVirtualTerminalProcessing = $0004;
 {$ELSE}
-  BaseUnix, termio;
+const
+  AnsiForegroundBase = 30;
+  AnsiBackgroundBase = 40;
+
+{ Returns the ANSI sequence for Color. TConsoleColor follows the Windows order,
+  in which red and blue are swapped compared with ANSI. }
+function AnsiColor(const Color: TConsoleColor; const Base: Integer): string;
+const
+  AnsiOrder: array[0..7] of Integer = (0, 4, 2, 6, 1, 5, 3, 7);
+  BrightOffset = 60;
+var
+  Code: Integer;
+begin
+  Code := Base + AnsiOrder[Ord(Color) mod 8];
+  if Color >= ccBrightBlack then
+    Code := Code + BrightOffset;
+  Result := #27'[' + IntToStr(Code) + 'm';
+end;
 {$ENDIF}
 
+{ True when output to Stream may be colored: it is a terminal, and the user has
+  not set NO_COLOR. }
+function StreamSupportsColor(
+  const Stream: {$IFDEF WINDOWS}DWORD{$ELSE}LongInt{$ENDIF}): Boolean;
+{$IFDEF WINDOWS}
+var
+  Handle: THandle;
+  Mode: DWORD;
+{$ENDIF}
+begin
+  if SysUtils.GetEnvironmentVariable('NO_COLOR') <> '' then
+    Exit(False);
+{$IFDEF WINDOWS}
+  Handle := GetStdHandle(Stream);
+  Result := (Handle <> INVALID_HANDLE_VALUE) and GetConsoleMode(Handle, Mode);
+{$ELSE}
+  Result := isatty(Stream) = 1;
+{$ENDIF}
+end;
+
 { InitConsole: Platform-specific console initialization
-  Windows: Stores initial console attributes
+  Windows: Stores initial console attributes and enables ANSI sequences,
+  which classic consoles otherwise print as literal text
   Unix: No initialization needed (uses ANSI escape sequences) }
 class procedure TConsole.InitConsole;
 {$IFDEF WINDOWS}
@@ -120,12 +180,31 @@ begin
     FDefaultAttr := Info.wAttributes
   else
     FDefaultAttr := $07;  // Default to light gray on black
+
+  if not GetConsoleMode(Handle, FOriginalMode) then
+    Exit;  // Output is redirected
+  FAnsiSupported := (FOriginalMode and EnableVirtualTerminalProcessing) <> 0;
+  if not FAnsiSupported then
+  begin
+    FModeChanged := SetConsoleMode(Handle,
+      FOriginalMode or EnableVirtualTerminalProcessing);
+    FAnsiSupported := FModeChanged;
+  end;
 {$ELSE}
 begin
   // Nothing needed for ANSI terminals
   // They handle reset via ANSI escape sequence #27'[0m'
 {$ENDIF}
 end;
+
+{$IFDEF WINDOWS}
+{ The console mode outlives this process, so put it back. }
+class procedure TConsole.RestoreConsole;
+begin
+  if FModeChanged then
+    SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), FOriginalMode);
+end;
+{$ENDIF}
 
 { SetForegroundColor: Sets text color
   @param Color The color to use for text
@@ -147,24 +226,7 @@ begin
 begin
   if not ColorsEnabled then
     Exit;
-  case Color of
-    ccBlack: System.Write(#27'[30m');
-    ccBlue: System.Write(#27'[34m');
-    ccGreen: System.Write(#27'[32m');
-    ccCyan: System.Write(#27'[36m');
-    ccRed: System.Write(#27'[31m');
-    ccMagenta: System.Write(#27'[35m');
-    ccYellow: System.Write(#27'[33m');
-    ccWhite: System.Write(#27'[37m');
-    ccBrightBlack: System.Write(#27'[90m');
-    ccBrightBlue: System.Write(#27'[94m');
-    ccBrightGreen: System.Write(#27'[92m');
-    ccBrightCyan: System.Write(#27'[96m');
-    ccBrightRed: System.Write(#27'[91m');
-    ccBrightMagenta: System.Write(#27'[95m');
-    ccBrightYellow: System.Write(#27'[93m');
-    ccBrightWhite: System.Write(#27'[97m');
-  end;
+  System.Write(AnsiColor(Color, AnsiForegroundBase));
 {$ENDIF}
 end;
 
@@ -188,24 +250,7 @@ begin
 begin
   if not ColorsEnabled then
     Exit;
-  case Color of
-    ccBlack: System.Write(#27'[40m');
-    ccBlue: System.Write(#27'[44m');
-    ccGreen: System.Write(#27'[42m');
-    ccCyan: System.Write(#27'[46m');
-    ccRed: System.Write(#27'[41m');
-    ccMagenta: System.Write(#27'[45m');
-    ccYellow: System.Write(#27'[43m');
-    ccWhite: System.Write(#27'[47m');
-    ccBrightBlack: System.Write(#27'[100m');
-    ccBrightBlue: System.Write(#27'[104m');
-    ccBrightGreen: System.Write(#27'[102m');
-    ccBrightCyan: System.Write(#27'[106m');
-    ccBrightRed: System.Write(#27'[101m');
-    ccBrightMagenta: System.Write(#27'[105m');
-    ccBrightYellow: System.Write(#27'[103m');
-    ccBrightWhite: System.Write(#27'[107m');
-  end;
+  System.Write(AnsiColor(Color, AnsiBackgroundBase));
 {$ENDIF}
 end;
 
@@ -234,7 +279,7 @@ end;
   Uses carriage return and spaces for universal compatibility }
 class procedure TConsole.ClearLine;
 begin
-  if ColorsEnabled then
+  if AnsiEnabled then
     System.Write(#27'[2K'#13)
   else
   begin
@@ -248,7 +293,7 @@ end;
   @param Lines Number of lines to move up }
 class procedure TConsole.MoveCursorUp(const Lines: Integer);
 begin
-  if not ColorsEnabled then
+  if not AnsiEnabled then
     Exit;
   System.Write(#27'[', Lines, 'A');
 end;
@@ -257,7 +302,7 @@ end;
   @param Lines Number of lines to move down }
 class procedure TConsole.MoveCursorDown(const Lines: Integer);
 begin
-  if not ColorsEnabled then
+  if not AnsiEnabled then
     Exit;
   System.Write(#27'[', Lines, 'B');
 end;
@@ -266,7 +311,7 @@ end;
   @param Columns Number of columns to move left }
 class procedure TConsole.MoveCursorLeft(const Columns: Integer);
 begin
-  if not ColorsEnabled then
+  if not AnsiEnabled then
     Exit;
   System.Write(#27'[', Columns, 'D');
 end;
@@ -275,7 +320,7 @@ end;
   @param Columns Number of columns to move right }
 class procedure TConsole.MoveCursorRight(const Columns: Integer);
 begin
-  if not ColorsEnabled then
+  if not AnsiEnabled then
     Exit;
   System.Write(#27'[', Columns, 'C');
 end;
@@ -284,7 +329,7 @@ end;
   Uses ANSI sequence that works on most terminals }
 class procedure TConsole.SaveCursorPosition;
 begin
-  if not ColorsEnabled then
+  if not AnsiEnabled then
     Exit;
   System.Write(#27'7');
 end;
@@ -293,7 +338,7 @@ end;
   Uses ANSI sequence that works on most terminals }
 class procedure TConsole.RestoreCursorPosition;
 begin
-  if not ColorsEnabled then
+  if not AnsiEnabled then
     Exit;
   System.Write(#27'8');
 end;
@@ -340,24 +385,65 @@ begin
   end;
 end;
 
-class function TConsole.ColorsEnabled: Boolean;
+class procedure TConsole.WriteErrorLn(const Text: string);
+begin
+  Flush(Output);  // Keep both streams in order on a shared terminal
+  System.WriteLn(StdErr, SanitizeTerminalText(Text));
+  Flush(StdErr);
+end;
+
+class procedure TConsole.WriteErrorLn(const Text: string;
+  const FgColor: TConsoleColor);
 {$IFDEF WINDOWS}
 var
   Handle: THandle;
-  Mode: DWORD;
+  Info: TConsoleScreenBufferInfo;
 {$ENDIF}
 begin
-  if SysUtils.GetEnvironmentVariable('NO_COLOR') <> '' then
-    Exit(False);
+  if not ErrorColorsEnabled then
+  begin
+    WriteErrorLn(Text);
+    Exit;
+  end;
+
+  Flush(Output);
 {$IFDEF WINDOWS}
-  Handle := GetStdHandle(STD_OUTPUT_HANDLE);
-  Result := (Handle <> INVALID_HANDLE_VALUE) and
-    (GetConsoleMode(Handle, Mode));
+  Handle := GetStdHandle(STD_ERROR_HANDLE);
+  GetConsoleScreenBufferInfo(Handle, Info);
+  SetConsoleTextAttribute(Handle, (Info.wAttributes and $F0) or Ord(FgColor));
+  try
+    WriteErrorLn(Text);
+  finally
+    SetConsoleTextAttribute(Handle, Info.wAttributes);
+  end;
 {$ELSE}
-  Result := isatty(1) = 1;
+  System.WriteLn(StdErr, AnsiColor(FgColor, AnsiForegroundBase),
+    SanitizeTerminalText(Text), #27'[0m');
+  Flush(StdErr);
 {$ENDIF}
+end;
+
+class function TConsole.ColorsEnabled: Boolean;
+begin
+  Result := StreamSupportsColor(
+    {$IFDEF WINDOWS}STD_OUTPUT_HANDLE{$ELSE}StdOutputHandle{$ENDIF});
+end;
+
+class function TConsole.ErrorColorsEnabled: Boolean;
+begin
+  Result := StreamSupportsColor(
+    {$IFDEF WINDOWS}STD_ERROR_HANDLE{$ELSE}StdErrorHandle{$ENDIF});
+end;
+
+class function TConsole.AnsiEnabled: Boolean;
+begin
+  Result := ColorsEnabled {$IFDEF WINDOWS}and FAnsiSupported{$ENDIF};
 end;
 
 initialization
   TConsole.InitConsole;
+{$IFDEF WINDOWS}
+finalization
+  TConsole.RestoreConsole;
+{$ENDIF}
 end.

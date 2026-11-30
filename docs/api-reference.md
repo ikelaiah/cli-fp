@@ -194,14 +194,18 @@ class procedure Write(const Text: string); overload;
 class procedure Write(const Text: string; const FgColor: TConsoleColor); overload;
 class procedure WriteLn(const Text: string); overload;
 class procedure WriteLn(const Text: string; const FgColor: TConsoleColor); overload;
+class procedure WriteErrorLn(const Text: string); overload;
+class procedure WriteErrorLn(const Text: string; const FgColor: TConsoleColor); overload;
 ```
+
+`WriteErrorLn` writes to stderr and restores the previous colour.
 
 For cursor-oriented terminal work, `TConsole` also provides foreground and
 background colour setters, `ResetColors`, `ClearLine`, cursor movement, and
 save/restore cursor methods. `TConsoleColor` offers standard and bright colour
 values, including `ccGreen`, `ccYellow`, and `ccRed`.
-Coloured writes reset to default colours, not arbitrary previous colour state.
-They disable colour when stdout is redirected or `NO_COLOR` is non-empty;
+Coloured `Write` and `WriteLn` calls reset to default colours, not arbitrary previous colour state.
+Colour is off when the stream is redirected or `NO_COLOR` is non-empty;
 an empty `NO_COLOR` value alone does not disable colour.
 
 ## Progress
@@ -222,8 +226,8 @@ are `ssDots`, `ssLine`, `ssCircle`, `ssSquare`, `ssArrow`, `ssBounce`, and
 `CLI.Errors` provides public 1.x compatibility types (`ECLIException` and
 related classes) for applications that choose to use them. It is not the
 general runtime-error contract: definition checks can raise standard `SysUtils`
-argument exceptions and command-line validation normally reports an error and
-returns a non-zero exit code. Catch the concrete exception types your own
+argument exceptions and command-line validation normally reports an error on
+stderr and returns a non-zero exit code. Catch the concrete exception types your own
 application introduces, or broader `Exception` only where useful recovery or
 context is possible.
 

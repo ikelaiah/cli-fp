@@ -40,7 +40,7 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
 ## Pascal Coding Style Guidelines
 
 * Use PascalCase for type names and method names
-* Use camelCase for variable names and parameters
+* Use PascalCase for variable names and parameters; loop counters may be `i`, `j`
 * Add meaningful comments to explain complex logic
 * Keep methods focused and reasonably sized
 * Follow Object Pascal conventions

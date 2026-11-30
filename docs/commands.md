@@ -171,6 +171,7 @@ nested scopes (`tool repo clone -v`), return 0, and skip command execution.
 These flags are reserved case-insensitively; `-V` cannot mean verbose.
 Use `--name=--version` when that text is an option value. This intentionally
 corrects the pre-v1.6.1 named-command rejection and conflicting registrations.
+Errors go to stderr and help goes to stdout.
 Return `0` from
 a command's `Execute` for success and a non-zero
 integer for an application failure; the setup fragments use `Halt(App.Execute)`

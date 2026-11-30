@@ -12,12 +12,23 @@ function FindParameterByFlag(const Command: ICommand;
 function SplitAllowedValues(const AllowedValues: string): TStringList;
 function TryGetParameterValue(const Param: ICommandParameter;
   const ParsedParams: TStrings; out Value: string): Boolean;
+{ Returns the flag that best identifies Param in messages: long, else short. }
+function DisplayFlag(const Param: ICommandParameter): string;
+
+{ Explains why Value is invalid for Param, or returns an empty string when it
+  is valid. }
+function ParameterValueError(const Param: ICommandParameter;
+  const Value: string): string;
+
 function RedactParameterValue(const Command: ICommand; const Flag,
   Value: string): string;
 function RedactArgument(const Command: ICommand;
   const Argument: string): string;
 
 implementation
+
+uses
+  StrUtils;
 
 function SplitAllowedValues(const AllowedValues: string): TStringList;
 begin
@@ -85,6 +96,101 @@ begin
 
   if Param.ParamType = ptBoolean then
     Value := 'false';
+end;
+
+function DisplayFlag(const Param: ICommandParameter): string;
+begin
+  if Param.LongFlag <> '' then
+    Result := Param.LongFlag
+  else
+    Result := Param.ShortFlag;
+end;
+
+function IsAllowedValue(const AllowedValues, Value: string): Boolean;
+var
+  Allowed: TStringList;
+  Candidate: string;
+begin
+  if AllowedValues = '' then
+    Exit(True);
+  Allowed := SplitAllowedValues(AllowedValues);
+  try
+    Result := False;
+    for Candidate in Allowed do
+      if SameText(Candidate, Value) then
+        Exit(True);
+  finally
+    Allowed.Free;
+  end;
+end;
+
+function IsSupportedUrl(const Value: string): Boolean;
+begin
+  Result := StartsStr('http://', Value) or StartsStr('https://', Value) or
+    StartsStr('git://', Value) or StartsStr('ssh://', Value);
+end;
+
+function IsDateTime(const Value: string): Boolean;
+var
+  Settings: TFormatSettings;
+  Parsed: TDateTime;
+begin
+  // A local copy keeps the caller's FormatSettings unchanged.
+  Settings := DefaultFormatSettings;
+  Settings.DateSeparator := '-';
+  Settings.ShortDateFormat := 'yyyy-mm-dd';
+  Settings.LongTimeFormat := 'HH:nn';
+  Result := TryStrToDateTime(Value, Parsed, Settings);
+end;
+
+function ParameterValueError(const Param: ICommandParameter;
+  const Value: string): string;
+var
+  Valid: Boolean;
+  Expected: string;
+  IntValue: Integer;
+  FloatValue: Double;
+begin
+  Valid := True;
+  Expected := '';
+  case Param.ParamType of
+    ptInteger:
+      begin
+        Valid := TryStrToInt(Value, IntValue);
+        Expected := 'an integer';
+      end;
+    ptFloat:
+      begin
+        Valid := TryStrToFloat(Value, FloatValue);
+        Expected := 'a float';
+      end;
+    ptBoolean:
+      begin
+        Valid := SameText(Value, 'true') or SameText(Value, 'false');
+        Expected := '"true" or "false"';
+      end;
+    ptUrl:
+      begin
+        Valid := IsSupportedUrl(Value);
+        Expected := 'a valid URL starting with http://, https://, git://, or ssh://';
+      end;
+    ptEnum:
+      begin
+        Valid := IsAllowedValue(Param.AllowedValues, Value);
+        Expected := 'one of: ' + Param.AllowedValues;
+      end;
+    ptDateTime:
+      begin
+        Valid := IsDateTime(Value);
+        Expected := 'in format YYYY-MM-DD HH:MM';
+      end;
+    // ptString, ptPath, ptArray and ptPassword accept any text
+  end;
+
+  if Valid then
+    Result := ''
+  else
+    Result := Format('Parameter "%s" must be %s', [DisplayFlag(Param), Expected]);
 end;
 
 function RedactParameterValue(const Command: ICommand; const Flag,

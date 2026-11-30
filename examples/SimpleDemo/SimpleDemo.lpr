@@ -111,7 +111,7 @@ begin
       Display error in red and set error exit code }
     on E: Exception do
     begin
-      TConsole.WriteLn('Error: ' + E.Message, ccRed);
+      TConsole.WriteErrorLn('Error: ' + E.Message, ccRed);
       ExitCode := 1;
     end;
   end;

@@ -236,7 +236,7 @@ inside a command's `Execute`; there is no console object to construct:
 
 ```pascal
 TConsole.WriteLn('Created project', ccGreen);
-TConsole.WriteLn('Could not create project', ccRed);
+TConsole.WriteErrorLn('Could not create project', ccRed);
 ```
 
 See [terminal output](terminal.md) and the runnable

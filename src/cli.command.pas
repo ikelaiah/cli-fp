@@ -49,7 +49,7 @@ type
     function GetParameterValue(const Flag: string; out Value: string): Boolean;
     
     { Shows help text for this command
-      Displays usage, description, parameters, and examples }
+      Displays usage, description, subcommands, and parameters }
     procedure ShowHelp;
     procedure WriteHelpLine(const Text: string; const Color: TConsoleColor;
       const UseColor: Boolean);
@@ -447,8 +447,7 @@ end;
   - Command usage
   - Description
   - Available subcommands
-  - Parameters with descriptions
-  - Examples }
+  - Parameters with descriptions }
 procedure TBaseCommand.ShowHelp;
 var
   CommandPath: string;
@@ -473,8 +472,7 @@ begin
   Renderer := TCLIHelpRenderer.Create('', '', ExtractFileName(ParamStr(0)),
     nil, Commands, @WriteHelpLine);
   try
-    Renderer.ShowCommandDetails(Description, Parameters, SubCommands,
-      CommandPath, chsCommand);
+    Renderer.ShowCommand(Description, Parameters, SubCommands, CommandPath);
   finally
     Renderer.Free;
   end;
@@ -488,7 +486,5 @@ begin
   else
     TConsole.WriteLn(Text);
 end;
-
-
 
 end.

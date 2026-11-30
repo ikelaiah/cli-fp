@@ -2,9 +2,7 @@
 
 [How do I...?](how-to.md) · [Commands](commands.md) · [Options](options.md)
 
-These are current v1.6.1 boundaries verified against the public source and
-tests. They are intentionally easy to find so a limitation does not look like
-an undocumented feature.
+Current boundaries, verified against the source and tests.
 
 ## Command model
 
@@ -15,6 +13,10 @@ an undocumented feature.
   subcommands do not inherit them.
 - The framework has no persistent/global option model across a command tree.
 - A command group does not inherit child options.
+- `-h` and `--help` always show help. Do not register them as user options.
+- A top-level command with subcommands always shows help when run alone. A
+  nested group runs its own `Execute`; call `ShowHelp` there for the same
+  result.
 - Built-in `-v`/`--version` are reserved case-insensitively at every scope and
   skip execution. This is independent of the lack of inherited user options.
 
@@ -39,7 +41,7 @@ an undocumented feature.
   the equals form so it is not read as a new option.
 - Option flags are matched case-insensitively. If an option appears more than
   once, the last occurrence wins across short and long aliases. Equals syntax
-  is supported for long options; short aliases take separated values.
+  is supported for long options only; `-n=Ada` is rejected, use `-n Ada`.
 - Float parsing uses the process locale's decimal separator.
 - An omitted Boolean without a default returns `False` from lookup but places
   `'false'` in the output. Empty non-Boolean values fall back to a non-empty

@@ -2,16 +2,24 @@ unit CLI.Internal.Help;
 
 {$mode objfpc}{$H+}{$J-}
 
+{ Renders every help screen. Each list is a two-column table whose width is
+  measured from its own rows, so descriptions always line up. }
+
 interface
 
 uses
-  SysUtils, StrUtils, CLI.Interfaces, CLI.Console;
+  SysUtils, StrUtils, Math, CLI.Interfaces, CLI.Console;
 
 type
   TCommandArray = specialize TArray<ICommand>;
   TCLIHelpWriter = procedure(const Text: string; const Color: TConsoleColor;
     const UseColor: Boolean) of object;
-  TCommandHelpStyle = (chsApplication, chsCommand);
+
+  THelpRow = record
+    Caption: string;
+    Description: string;
+  end;
+  THelpRows = array of THelpRow;
 
   TCLIHelpRenderer = class
   private
@@ -21,31 +29,132 @@ type
     FRootCommand: ICommand;
     FCommands: TCommandArray;
     FWriter: TCLIHelpWriter;
-    procedure WriteLine(const Text: string); overload;
-    procedure WriteLine(const Text: string;
-      const Color: TConsoleColor); overload;
-    procedure WriteParameters(const Parameters: array of ICommandParameter;
-      const Indent: string);
-    procedure ShowCommandExamples(const SubCommands: array of ICommand;
-      const CommandPath: string; const Style: TCommandHelpStyle);
+    procedure WriteLine(const Text: string = '');
+    procedure WriteHeading(const Text: string);
+    procedure WriteRows(const Rows: THelpRows; const RowIndent: string);
+    procedure WriteSection(const Heading: string; const Rows: THelpRows);
+    procedure WriteVersion;
     procedure ShowCompleteCommand(const Command: ICommand;
-      const Indent: string);
+      const ParentPath: string);
   public
     constructor Create(const AName, AVersion, AExecutableName: string;
       const ARootCommand: ICommand; const ACommands: TCommandArray;
       const AWriter: TCLIHelpWriter);
     procedure ShowGeneral;
-    procedure ShowCommand(const Command: ICommand; const CommandPath: string;
-      const Style: TCommandHelpStyle = chsApplication);
-    procedure ShowCommandDetails(const Description: string;
+    procedure ShowCommand(const Description: string;
       const Parameters: array of ICommandParameter;
-      const SubCommands: array of ICommand; const CommandPath: string;
-      const Style: TCommandHelpStyle = chsApplication);
+      const SubCommands: array of ICommand; const CommandPath: string);
     procedure ShowComplete;
     procedure ShowBrief;
   end;
 
 implementation
+
+const
+  Indent = '  ';
+  ColumnGap = 2;
+  { Longer captions put their description on the next line instead of pushing
+    every other description to the right. }
+  MaxCaptionWidth = 32;
+
+procedure AddRow(var Rows: THelpRows; const Caption, Description: string);
+begin
+  SetLength(Rows, Length(Rows) + 1);
+  Rows[High(Rows)].Caption := Caption;
+  Rows[High(Rows)].Description := Description;
+end;
+
+function MeasureCaptions(const Rows: THelpRows): Integer;
+var
+  Row: THelpRow;
+begin
+  Result := 0;
+  for Row in Rows do
+    if Length(Row.Caption) <= MaxCaptionWidth then
+      Result := Max(Result, Length(Row.Caption));
+end;
+
+function ValuePlaceholder(const ParamType: TParameterType): string;
+begin
+  case ParamType of
+    ptString: Result := ' <text>';
+    ptInteger: Result := ' <integer>';
+    ptFloat: Result := ' <number>';
+    ptPath: Result := ' <path>';
+    ptEnum: Result := ' <choice>';
+    ptDateTime: Result := ' <datetime>';
+    ptArray: Result := ' <list>';
+    ptPassword: Result := ' <secret>';
+    ptUrl: Result := ' <url>';
+  else
+    Result := '';  // Boolean flags need no value
+  end;
+end;
+
+{ Long-only flags are indented to line up under "-x, --long". }
+function FlagCaption(const Param: ICommandParameter): string;
+begin
+  if Param.ShortFlag = '' then
+    Result := '    ' + Param.LongFlag
+  else if Param.LongFlag = '' then
+    Result := Param.ShortFlag
+  else
+    Result := Param.ShortFlag + ', ' + Param.LongFlag;
+  Result := Result + ValuePlaceholder(Param.ParamType);
+end;
+
+function ParameterDescription(const Param: ICommandParameter): string;
+var
+  IsOffByDefault: Boolean;
+begin
+  Result := Param.Description;
+  if Param.Required then
+    Result := Result + ' (required)';
+  IsOffByDefault := (Param.ParamType = ptBoolean) and
+    SameText(Param.DefaultValue, 'false');
+  if (Param.DefaultValue <> '') and not IsOffByDefault then
+    Result := Result + ' (default: ' + Param.DefaultValue + ')';
+end;
+
+function ParameterRows(const Parameters: array of ICommandParameter): THelpRows;
+var
+  Param: ICommandParameter;
+begin
+  Result := nil;
+  for Param in Parameters do
+    AddRow(Result, FlagCaption(Param), ParameterDescription(Param));
+end;
+
+function CommandRows(const Commands: array of ICommand): THelpRows;
+var
+  Command: ICommand;
+begin
+  Result := nil;
+  for Command in Commands do
+    AddRow(Result, Command.Name, Command.Description);
+end;
+
+function CommandOptionRows: THelpRows;
+begin
+  Result := nil;
+  AddRow(Result, '-h, --help', 'Show command help');
+  AddRow(Result, '-v, --version', 'Show application version information');
+end;
+
+function GlobalOptionRows: THelpRows;
+begin
+  Result := nil;
+  AddRow(Result, '-h, --help', 'Show this help message');
+  AddRow(Result, '-v, --version', 'Show version information');
+  AddRow(Result, '    --help-complete',
+    'Show complete reference for all commands');
+  AddRow(Result, '    --completion-file',
+    'Output Bash completion script (redirect to a file)');
+  AddRow(Result, '    --completion-file-pwsh',
+    'Output PowerShell completion script (redirect to a .ps1 file)');
+end;
+
+{ TCLIHelpRenderer }
 
 constructor TCLIHelpRenderer.Create(const AName, AVersion,
   AExecutableName: string; const ARootCommand: ICommand;
@@ -65,242 +174,140 @@ begin
   FWriter(Text, ccWhite, False);
 end;
 
-procedure TCLIHelpRenderer.WriteLine(const Text: string;
-  const Color: TConsoleColor);
+procedure TCLIHelpRenderer.WriteHeading(const Text: string);
 begin
-  FWriter(Text, Color, True);
+  FWriter(Text, ccCyan, True);
 end;
 
-procedure TCLIHelpRenderer.WriteParameters(
-  const Parameters: array of ICommandParameter; const Indent: string);
+procedure TCLIHelpRenderer.WriteRows(const Rows: THelpRows;
+  const RowIndent: string);
 var
-  Param: ICommandParameter;
-  RequiredText: string;
-  FlagText: string;
+  Row: THelpRow;
+  DescriptionColumn: Integer;
 begin
-  for Param in Parameters do
-  begin
-    if Param.Required then
-      RequiredText := ' (required)'
+  DescriptionColumn := MeasureCaptions(Rows) + ColumnGap;
+  for Row in Rows do
+    if Length(Row.Caption) + ColumnGap > DescriptionColumn then
+    begin
+      WriteLine(RowIndent + Row.Caption);
+      WriteLine(RowIndent + StringOfChar(' ', DescriptionColumn) +
+        Row.Description);
+    end
     else
-      RequiredText := '';
-    if (Param.ShortFlag <> '') and (Param.LongFlag <> '') then
-      FlagText := Param.ShortFlag + ', ' + Param.LongFlag
-    else if Param.LongFlag <> '' then
-      FlagText := Param.LongFlag
-    else
-      FlagText := Param.ShortFlag;
-    WriteLine(Indent + PadRight(FlagText, 20) + Param.Description + RequiredText);
-    if Param.DefaultValue <> '' then
-      WriteLine(Indent + '    Default: ' + Param.DefaultValue);
-  end;
+      WriteLine(RowIndent + PadRight(Row.Caption, DescriptionColumn) +
+        Row.Description);
+end;
+
+{ Writes a heading and its rows, followed by a blank line. }
+procedure TCLIHelpRenderer.WriteSection(const Heading: string;
+  const Rows: THelpRows);
+begin
+  if Length(Rows) = 0 then
+    Exit;
+  WriteHeading(Heading);
+  WriteRows(Rows, Indent);
+  WriteLine;
+end;
+
+procedure TCLIHelpRenderer.WriteVersion;
+begin
+  WriteLine(FName + ' version ' + FVersion);
+  WriteLine;
 end;
 
 procedure TCLIHelpRenderer.ShowGeneral;
-var
-  Command: ICommand;
 begin
-  WriteLine(FName + ' version ' + FVersion);
-  WriteLine('');
-  WriteLine('Usage:', ccCyan);
+  WriteVersion;
+  WriteHeading('Usage:');
+  if Assigned(FRootCommand) then
+    WriteLine(Indent + FExecutableName + ' [options]');
+  if not Assigned(FRootCommand) or (Length(FCommands) > 0) then
+    WriteLine(Indent + FExecutableName + ' <command> [options]');
+  WriteLine;
+
   if Assigned(FRootCommand) then
   begin
-    WriteLine('  ' + FExecutableName + ' [options]');
-    if Length(FCommands) > 0 then
-      WriteLine('  ' + FExecutableName + ' <command> [options]');
-  end
-  else
-    WriteLine('  ' + FExecutableName + ' <command> [options]');
-  WriteLine('');
-
-  if Assigned(FRootCommand) and (FRootCommand.Description <> '') then
-  begin
-    WriteLine(FRootCommand.Description);
-    WriteLine('');
+    if FRootCommand.Description <> '' then
+    begin
+      WriteLine(FRootCommand.Description);
+      WriteLine;
+    end;
+    WriteSection('Options:', ParameterRows(FRootCommand.Parameters));
   end;
 
-  if Assigned(FRootCommand) and (Length(FRootCommand.Parameters) > 0) then
-  begin
-    WriteLine('Options:', ccCyan);
-    WriteParameters(FRootCommand.Parameters, '  ');
-    WriteLine('');
-  end;
+  WriteSection('Commands:', CommandRows(FCommands));
+  WriteSection('Global Options:', GlobalOptionRows);
 
   if Length(FCommands) > 0 then
-  begin
-    WriteLine('Commands:', ccCyan);
-    for Command in FCommands do
-      WriteLine('  ' + PadRight(Command.Name, 15) + Command.Description);
-    WriteLine('');
-  end;
-
-  WriteLine('Global Options:', ccCyan);
-  WriteLine('  -h, --help           Show this help message');
-  WriteLine('  --help-complete      Show complete reference for all commands');
-  WriteLine('  --completion-file    Output Bash completion script (redirect to a file)');
-  WriteLine('  --completion-file-pwsh  Output PowerShell completion script (redirect to a .ps1 file)');
-  WriteLine('  -v, --version        Show version information');
-  WriteLine('');
-
-  if Length(FCommands) > 0 then
-  begin
-    WriteLine('Examples:', ccCyan);
-    WriteLine('  Get help for commands:');
-    WriteLine('    ' + FExecutableName + ' <command> --help');
-    WriteLine('');
-    WriteLine('  Available command help:');
-    for Command in FCommands do
-      WriteLine('    ' + FExecutableName + ' ' + Command.Name + ' --help');
-    WriteLine('');
-  end;
+    WriteLine('Run "' + FExecutableName +
+      ' <command> --help" for details about a command.');
 end;
 
-procedure TCLIHelpRenderer.ShowCommand(const Command: ICommand;
-  const CommandPath: string; const Style: TCommandHelpStyle);
-begin
-  ShowCommandDetails(Command.Description, Command.Parameters,
-    Command.SubCommands, CommandPath, Style);
-end;
-
-procedure TCLIHelpRenderer.ShowCommandDetails(const Description: string;
+procedure TCLIHelpRenderer.ShowCommand(const Description: string;
   const Parameters: array of ICommandParameter;
-  const SubCommands: array of ICommand; const CommandPath: string;
-  const Style: TCommandHelpStyle);
+  const SubCommands: array of ICommand; const CommandPath: string);
 var
-  SubCommand: ICommand;
+  UsagePath: string;
 begin
-  WriteLine('Usage: ' + FExecutableName + ' ' + CommandPath + ' [options]');
-  WriteLine('');
-  WriteLine(Description);
+  UsagePath := FExecutableName + ' ' + CommandPath;
+  if Length(SubCommands) > 0 then
+    UsagePath := UsagePath + ' <command>';
+
+  WriteLine('Usage: ' + UsagePath + ' [options]');
+  WriteLine;
+  if Description <> '' then
+  begin
+    WriteLine(Description);
+    WriteLine;
+  end;
+
+  WriteSection('Commands:', CommandRows(SubCommands));
+  WriteSection('Options:', ParameterRows(Parameters));
+  WriteSection('Built-in options:', CommandOptionRows);
 
   if Length(SubCommands) > 0 then
-  begin
-    WriteLine('');
-    WriteLine('Commands:', ccCyan);
-    for SubCommand in SubCommands do
-      WriteLine('  ' + PadRight(SubCommand.Name, 15) + SubCommand.Description);
-  end;
-
-  if (Style = chsCommand) and (Length(SubCommands) > 0) then
-    ShowCommandExamples(SubCommands, CommandPath, Style);
-
-  if Length(Parameters) > 0 then
-  begin
-    WriteLine('');
-    WriteLine('Options:', ccCyan);
-    WriteParameters(Parameters, '  ');
-  end;
-
-  if (Style = chsApplication) and (Length(SubCommands) > 0) then
-    ShowCommandExamples(SubCommands, CommandPath, Style);
-  WriteLine('');
-  WriteLine('Built-in options:', ccCyan);
-  WriteLine('  -h, --help           Show command help');
-  WriteLine('  -v, --version        Show application version information');
+    WriteLine('Run "' + UsagePath + ' --help" for details about a command.');
 end;
 
-procedure TCLIHelpRenderer.ShowCommandExamples(
-  const SubCommands: array of ICommand;
-  const CommandPath: string; const Style: TCommandHelpStyle);
-var
-  SubCommand: ICommand;
-begin
-  WriteLine('');
-  WriteLine('Examples:', ccCyan);
-  if Style = chsCommand then
-  begin
-    WriteLine('  ' + FExecutableName + ' ' + CommandPath +
-      ' <command> --help');
-    WriteLine('    Show help for a specific command');
-    for SubCommand in SubCommands do
-      WriteLine('  ' + FExecutableName + ' ' + CommandPath + ' ' +
-        SubCommand.Name + ' --help');
-  end
-  else
-  begin
-    WriteLine('  Get help for commands:');
-    WriteLine('    ' + FExecutableName + ' ' + CommandPath +
-      ' <command> --help');
-    WriteLine('');
-    WriteLine('  Available command help:');
-    for SubCommand in SubCommands do
-      WriteLine('    ' + FExecutableName + ' ' + CommandPath + ' ' +
-        SubCommand.Name + ' --help');
-    WriteLine('');
-  end;
-end;
-
+{ Lists each command under its full path, such as "repo remote add". }
 procedure TCLIHelpRenderer.ShowCompleteCommand(const Command: ICommand;
-  const Indent: string);
+  const ParentPath: string);
 var
+  Path: string;
   SubCommand: ICommand;
 begin
-  WriteLine(Indent + Command.Name + ' - ' + Command.Description);
-  if Length(Command.Parameters) > 0 then
-  begin
-    WriteLine('');
-    WriteLine(Indent + 'OPTIONS:', ccCyan);
-    WriteParameters(Command.Parameters, Indent + '  ');
-  end;
-
-  if Length(Command.SubCommands) > 0 then
-  begin
-    WriteLine('');
-    WriteLine(Indent + 'SUBCOMMANDS:', ccCyan);
-    for SubCommand in Command.SubCommands do
-    begin
-      ShowCompleteCommand(SubCommand, Indent + '  ');
-      WriteLine('');
-    end;
-  end;
+  Path := ParentPath + Command.Name;
+  WriteLine;
+  WriteLine(Indent + Path + ' - ' + Command.Description);
+  WriteRows(ParameterRows(Command.Parameters), Indent + Indent);
+  for SubCommand in Command.SubCommands do
+    ShowCompleteCommand(SubCommand, Path + ' ');
 end;
 
 procedure TCLIHelpRenderer.ShowComplete;
 var
-  i: Integer;
+  Command: ICommand;
 begin
-  WriteLine(FName + ' version ' + FVersion);
-  WriteLine('');
-  WriteLine('DESCRIPTION', ccCyan);
+  WriteVersion;
+  WriteHeading('DESCRIPTION');
   if Assigned(FRootCommand) and (FRootCommand.Description <> '') then
-    WriteLine('  ' + FRootCommand.Description)
+    WriteLine(Indent + FRootCommand.Description)
   else
-    WriteLine('  Complete reference for all commands and options');
-  WriteLine('');
+    WriteLine(Indent + 'Complete reference for all commands and options');
+  WriteLine;
 
-  if Assigned(FRootCommand) and (Length(FRootCommand.Parameters) > 0) then
-  begin
-    WriteLine('ROOT OPTIONS', ccCyan);
-    WriteParameters(FRootCommand.Parameters, '  ');
-    WriteLine('');
-  end;
+  if Assigned(FRootCommand) then
+    WriteSection('ROOT OPTIONS', ParameterRows(FRootCommand.Parameters));
+  WriteSection('GLOBAL OPTIONS', GlobalOptionRows);
 
-  WriteLine('GLOBAL OPTIONS', ccCyan);
-  WriteLine('  -h, --help           Show command help');
-  WriteLine('  --help-complete      Show this complete reference');
-  WriteLine('  --completion-file    Output Bash completion script (use --completion-file > myapp-completion.sh)');
-  WriteLine('  --completion-file-pwsh  Output PowerShell completion script (use --completion-file-pwsh > myapp-completion.ps1)');
-  WriteLine('  -v, --version        Show version information');
-
-  if Length(FCommands) > 0 then
-  begin
-    WriteLine('');
-    WriteLine('COMMANDS', ccCyan);
-    for i := 0 to Length(FCommands) - 1 do
-    begin
-      if i > 0 then
-        WriteLine('');
-      ShowCompleteCommand(FCommands[i], '  ');
-    end;
-    WriteLine('');
-    WriteLine('For more details on a specific command, use:');
-    WriteLine('  ' + FExecutableName + ' <command> --help');
-  end;
+  if Length(FCommands) = 0 then
+    Exit;
+  WriteHeading('COMMANDS');
+  for Command in FCommands do
+    ShowCompleteCommand(Command, '');
 end;
 
 procedure TCLIHelpRenderer.ShowBrief;
-var
-  Command: ICommand;
 begin
   if Assigned(FRootCommand) then
   begin
@@ -310,11 +317,8 @@ begin
   end
   else
     WriteLine('Usage: ' + FExecutableName + ' <command> [options]');
-  WriteLine('');
-  WriteLine('Commands:', ccCyan);
-  for Command in FCommands do
-    WriteLine('  ' + PadRight(Command.Name, 15) + Command.Description);
-  WriteLine('');
+  WriteLine;
+  WriteSection('Commands:', CommandRows(FCommands));
   WriteLine('Use --help for more information.');
 end;
 

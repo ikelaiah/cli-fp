@@ -8,7 +8,7 @@ progress bar. These calls normally live inside the `Execute` method of your
 `TBaseCommand` descendant; the framework does not decide what your command
 prints.
 
-Colour is disabled when stdout is redirected or when the `NO_COLOR` environment
+Colour is disabled when the stream is redirected or when the `NO_COLOR` environment
 variable has a non-empty value (even `NO_COLOR=0` disables colour); an empty
 value does not disable colour by itself. Terminal text removes NUL and ESC
 control characters while preserving ordinary prose, Unicode, and line breaks.
@@ -23,10 +23,11 @@ fragment**:
 
 ```pascal
 TConsole.WriteLn('Done', ccGreen);
-TConsole.WriteLn('Could not connect', ccRed);
+TConsole.WriteErrorLn('Could not connect', ccRed);
 ```
 
-`TConsole.Write` and `TConsole.WriteLn` also have uncoloured overloads. See
+`WriteErrorLn` writes to stderr; use it for messages that must not end up in
+redirected output. All three writers also have uncoloured overloads. See
 [ColorDemo](https://github.com/ikelaiah/cli-fp/tree/main/examples/ColorDemo)
 for a runnable program.
 
@@ -100,4 +101,5 @@ overwrite otherwise.
 Return a non-zero value from your command's `Execute` for an expected command
 failure. Catch unexpected exceptions where your application can add useful
 context, then return `1`. The framework reports parse and validation errors
-before calling `Execute`.
+on stderr before calling `Execute`, then
+name the `--help` command to run. A likely typo also gets a suggestion.

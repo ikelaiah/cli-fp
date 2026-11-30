@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Generics.Collections, Generics.Defaults, CLI.Interfaces,
-  CLI.Console;
+  CLI.Console, CLI.Internal.Help;
 
 type
   { List type for storing registered commands }
@@ -65,6 +65,27 @@ type
     procedure WriteHelpLine(const Text: string; const Color: TConsoleColor;
       const UseColor: Boolean);
     function CommandSnapshot: specialize TArray<ICommand>;
+
+    { Writes one line to stderr, or to the active test capture. }
+    procedure WriteErrorOutput(const Text: string); overload;
+    procedure WriteErrorOutput(const Text: string; const Color: TConsoleColor); overload;
+    procedure WriteErrorHelpLine(const Text: string; const Color: TConsoleColor;
+      const UseColor: Boolean);
+
+    { Reports a usage problem. }
+    procedure WriteError(const Text: string);
+
+    { Suggests the candidate closest to a mistyped word, when there is one. }
+    procedure WriteSuggestion(const Typed: string;
+      const Candidates: array of string);
+
+    { Points to the help screen that explains the selected command. }
+    procedure WriteHelpHint;
+
+    { Returns the typed command path, such as "repo clone". }
+    function CurrentCommandPath: string;
+
+    function CreateHelpRenderer(const Writer: TCLIHelpWriter): TCLIHelpRenderer;
 
     { Parses command-line arguments into FParsedParams
       Handles both --param=value and -p value formats }
@@ -133,18 +154,12 @@ type
       @returns TCommandList containing all registered commands }
     function GetCommands: TCommandList;
     
-    { Shows brief help when errors occur }
+    { Shows brief help on stderr when errors occur }
     procedure ShowBriefHelp;
     
     { Gets list of valid parameter flags for current command
       @returns TStringList containing all valid flags }
     function GetValidParameterFlags: TStringList;
-    
-    { Validates a parameter value based on its type
-      @param Param The parameter to validate
-      @param Value The value to validate
-      @returns True if validation passes, False if any check fails }
-    function ValidateParameterValue(const Param: ICommandParameter; const Value: string): Boolean;
     
     { Outputs a Bash completion script for the application }
     procedure OutputBashCompletionScript;
@@ -239,9 +254,8 @@ function CreateCLIApplication(const Name, Version: string;
 implementation
 
 uses
-  StrUtils, CLI.Internal.ParameterValues, CLI.Internal.Help,
-  CLI.Internal.Completion, CLI.Internal.CompletionScripts,
-  CLI.Internal.Text, CLI.Validation;
+  StrUtils, CLI.Internal.ParameterValues, CLI.Internal.Completion,
+  CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
 
 { Constructor: Initializes a new CLI application instance
   @param AName The name of the application
@@ -265,8 +279,6 @@ begin
   FOutputCapture := nil;
   {$ENDIF}
   SetLength(FArguments, 0);
-
-  // Completion registries are auto-initialized as empty dynamic arrays
 end;
 
 procedure TCLIApplication.WriteOutput(const Text: string);
@@ -313,6 +325,92 @@ begin
     Result[i] := FCommands[i];
 end;
 
+procedure TCLIApplication.WriteErrorOutput(const Text: string);
+begin
+  {$IFDEF CLI_FP_TESTING}
+  if Assigned(FOutputCapture) then
+  begin
+    FOutputCapture.Add(SanitizeTerminalText(Text));
+    Exit;
+  end;
+  {$ENDIF}
+  TConsole.WriteErrorLn(Text);
+end;
+
+procedure TCLIApplication.WriteErrorOutput(const Text: string;
+  const Color: TConsoleColor);
+begin
+  {$IFDEF CLI_FP_TESTING}
+  if Assigned(FOutputCapture) then
+  begin
+    FOutputCapture.Add(SanitizeTerminalText(Text));
+    Exit;
+  end;
+  {$ENDIF}
+  TConsole.WriteErrorLn(Text, Color);
+end;
+
+procedure TCLIApplication.WriteErrorHelpLine(const Text: string;
+  const Color: TConsoleColor; const UseColor: Boolean);
+begin
+  if UseColor then
+    WriteErrorOutput(Text, Color)
+  else
+    WriteErrorOutput(Text);
+end;
+
+procedure TCLIApplication.WriteError(const Text: string);
+begin
+  WriteErrorOutput('Error: ' + Text, ccRed);
+end;
+
+procedure TCLIApplication.WriteSuggestion(const Typed: string;
+  const Candidates: array of string);
+var
+  Suggestion: string;
+begin
+  Suggestion := ClosestMatch(Typed, Candidates);
+  if Suggestion <> '' then
+    WriteErrorOutput('Did you mean "' + Suggestion + '"?', ccYellow);
+end;
+
+procedure TCLIApplication.WriteHelpHint;
+var
+  HelpCommand: string;
+begin
+  HelpCommand := ExtractFileName(ParamStr(0));
+  if FCurrentCommand <> FRootCommand then
+    HelpCommand := HelpCommand + ' ' + CurrentCommandPath;
+  WriteErrorOutput('Run "' + HelpCommand + ' --help" for usage.');
+end;
+
+function TCLIApplication.CurrentCommandPath: string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to FParamStartIndex - 1 do
+    Result := Trim(Result + ' ' + ArgumentAt(i));
+end;
+
+function TCLIApplication.CreateHelpRenderer(
+  const Writer: TCLIHelpWriter): TCLIHelpRenderer;
+begin
+  Result := TCLIHelpRenderer.Create(FName, FVersion,
+    ExtractFileName(ParamStr(0)), FRootCommand, CommandSnapshot, Writer);
+end;
+
+{ Returns the names of Commands, in order. }
+function CommandNames(const Commands: array of ICommand): TStringArray;
+var
+  i: Integer;
+begin
+  Result := nil;
+  SetLength(Result, Length(Commands));
+  for i := 0 to High(Commands) do
+    Result[i] := Commands[i].Name;
+end;
+
 { Destructor: Cleans up application resources
   Note: Ensures proper cleanup of command list and parameter storage }
 destructor TCLIApplication.Destroy;
@@ -321,8 +419,6 @@ begin
   FRootCommand := nil;     // Release optional root command reference
   FCommands.Free;         // Free command list
   FParsedParams.Free;     // Free parameter storage
-  // NOTE: Dynamic arrays with function pointers cause issues in FPC during cleanup
-  // The arrays will be auto-freed when the object is destroyed
   inherited;
 end;
 
@@ -410,11 +506,11 @@ begin
       ((Pos('.bashrc', LowerCase(ArgumentAt(2))) > 0) or
        (Pos('.bash_profile', LowerCase(ArgumentAt(2))) > 0)) then
     begin
-      TConsole.WriteLn('⚠️  Warning: Do NOT write completion scripts directly to .bashrc or .bash_profile! Source them instead to avoid polluting your shell config.', ccYellow);
-      TConsole.WriteLn('Example:');
-      TConsole.WriteLn('  ./'+ExtractFileName(ParamStr(0))+' --completion-file > myapp-completion.sh');
-      TConsole.WriteLn('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');
-      TConsole.WriteLn('');
+      TConsole.WriteErrorLn('⚠️  Warning: Do NOT write completion scripts directly to .bashrc or .bash_profile! Source them instead to avoid polluting your shell config.', ccYellow);
+      TConsole.WriteErrorLn('Example:');
+      TConsole.WriteErrorLn('  ./'+ExtractFileName(ParamStr(0))+' --completion-file > myapp-completion.sh');
+      TConsole.WriteErrorLn('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');
+      TConsole.WriteErrorLn('');
     end;
     OutputBashCompletionScript;
     Exit;
@@ -446,7 +542,7 @@ begin
   begin
     if not Assigned(FRootCommand) then
     begin
-      TConsole.WriteLn('Error: No command specified', ccRed);
+      WriteError('No command specified');
       ShowBriefHelp;
       Exit;
     end;
@@ -458,7 +554,14 @@ begin
   CurrentCmd := FindCommand(CmdName);
   if not Assigned(CurrentCmd) then
   begin
-    TConsole.WriteLn('Error: Unknown command "' + CmdName + '"', ccRed);
+    if FCommands.Count = 0 then
+      WriteError('Unexpected positional argument "' + CmdName + '"')
+    else
+    begin
+      WriteError('Unknown command "' + CmdName + '"');
+      WriteSuggestion(CmdName, CommandNames(CommandSnapshot));
+    end;
+    WriteErrorOutput('');
     ShowBriefHelp;
     Exit;
   end;
@@ -470,8 +573,8 @@ begin
     SubCmdName := ArgumentAt(i);
     if Length(CurrentCmd.SubCommands) = 0 then
     begin
-      TConsole.WriteLn('Error: Unexpected positional argument "' +
-        SubCmdName + '"', ccRed);
+      WriteError('Unexpected positional argument "' + SubCmdName + '"');
+      WriteHelpHint;
       Exit;
     end;
     SubCmd := nil;
@@ -484,15 +587,12 @@ begin
 
     if not Assigned(SubCmd) then
     begin
-      TConsole.WriteLn('Error: Unknown subcommand "' + SubCmdName +
-        '" for ' + CurrentCmd.Name, ccRed);
-      TConsole.WriteLn('');
-      TConsole.WriteLn('Available subcommands:', ccCyan);
-      for Cmd in CurrentCmd.SubCommands do
-        TConsole.WriteLn('  ' + PadRight(Cmd.Name, 15) + Cmd.Description);
-      TConsole.WriteLn('');
-      TConsole.WriteLn('Use "' + ExtractFileName(ParamStr(0)) + ' ' +
-        CurrentCmd.Name + ' --help" for more information.');
+      WriteError('Unknown subcommand "' + SubCmdName + '" for ' +
+        CurrentCmd.Name);
+      WriteSuggestion(SubCmdName, CommandNames(CurrentCmd.SubCommands));
+      WriteErrorOutput('Available subcommands: ' +
+        string.Join(', ', CommandNames(CurrentCmd.SubCommands)));
+      WriteHelpHint;
       Exit;
     end;
 
@@ -577,7 +677,7 @@ begin
   except
     on E: Exception do
     begin
-      TConsole.WriteLn('Error executing command: ' + E.Message, ccRed);
+      WriteErrorOutput('Error executing command: ' + E.Message, ccRed);
       Result := 1;
     end;
   end;
@@ -655,7 +755,18 @@ begin
 
     if not StartsStr('-', Param) then
     begin
-      TConsole.WriteLn('Error: Unexpected positional argument "' + Param + '"', ccRed);
+      WriteError('Unexpected positional argument "' + Param + '"');
+      WriteHelpHint;
+      Exit(False);
+    end;
+
+    if not StartsStr('--', Param) and (Pos('=', Param) > 0) then
+    begin
+      // Name only the flag: the rest may be a password.
+      Param := Copy(Param, 1, Pos('=', Param) - 1);
+      WriteError('Short option "' + Param + '" takes a separate value; use "' +
+        Param + ' <value>"');
+      WriteHelpHint;
       Exit(False);
     end;
 
@@ -756,7 +867,7 @@ var
   HasValue: Boolean;
   ValidFlags: TStringList;
   i: Integer;
-  Flag: string;
+  Flag, Problem: string;
 begin
   Result := True;
   ValidFlags := GetValidParameterFlags;
@@ -767,8 +878,9 @@ begin
       Flag := FParsedParams.Names[i];
       if (Flag <> '') and (ValidFlags.IndexOf(Flag) = -1) then
       begin
-        TConsole.WriteLn('Error: Unknown parameter "' + Flag + '"', ccRed);
-        ShowCommandHelp(FCurrentCommand);
+        WriteError('Unknown parameter "' + Flag + '"');
+        WriteSuggestion(Flag, ValidFlags.ToStringArray);
+        WriteHelpHint;
         Exit(False);
       end;
     end;
@@ -781,14 +893,19 @@ begin
       
       if Param.Required and not HasValue then
       begin
-        TConsole.WriteLn('Error: Required parameter "' + Param.LongFlag + '" not provided', ccRed);
-        ShowCommandHelp(FCurrentCommand);
+        WriteError('Required parameter "' + DisplayFlag(Param) + '" not provided');
+        WriteHelpHint;
         Exit(False);
       end;
-      
-      if HasValue and not ValidateParameterValue(Param, Value) then
+
+      if HasValue then
+        Problem := ParameterValueError(Param, Value)
+      else
+        Problem := '';
+      if Problem <> '' then
       begin
-        ShowCommandHelp(FCurrentCommand);
+        WriteError(Problem);
+        WriteHelpHint;
         Exit(False);
       end;
     end;
@@ -814,15 +931,12 @@ end;
   - Application name and version
   - Basic usage
   - Available commands
-  - Global options
-  - Usage examples }
+  - Global options }
 procedure TCLIApplication.ShowHelp;
 var
   Renderer: TCLIHelpRenderer;
 begin
-  Renderer := TCLIHelpRenderer.Create(FName, FVersion,
-    ExtractFileName(ParamStr(0)), FRootCommand, CommandSnapshot,
-    @WriteHelpLine);
+  Renderer := CreateHelpRenderer(@WriteHelpLine);
   try
     Renderer.ShowGeneral;
   finally
@@ -837,38 +951,15 @@ end;
   - Description
   - Available subcommands
   - Command parameters
-  - Parameter defaults
-  - Usage examples }
+  - Parameter defaults }
 procedure TCLIApplication.ShowCommandHelp(const Command: ICommand);
 var
-  CommandPath: string;
-  i: Integer;
   Renderer: TCLIHelpRenderer;
 begin
-  if Assigned(FRootCommand) and (Command = FRootCommand) then
-  begin
-    ShowHelp;
-    Exit;
-  end;
-
-  // Build full command path
-  CommandPath := '';
-  for i := 1 to ArgumentCount do
-  begin
-    if StartsStr('-', ArgumentAt(i)) then
-      Break;
-    if CommandPath <> '' then
-      CommandPath := CommandPath + ' ';
-    CommandPath := CommandPath + ArgumentAt(i);
-  end;
-  if CommandPath = '' then
-    CommandPath := Command.Name;
-
-  Renderer := TCLIHelpRenderer.Create(FName, FVersion,
-    ExtractFileName(ParamStr(0)), FRootCommand, CommandSnapshot,
-    @WriteHelpLine);
+  Renderer := CreateHelpRenderer(@WriteHelpLine);
   try
-    Renderer.ShowCommand(Command, CommandPath);
+    Renderer.ShowCommand(Command.Description, Command.Parameters,
+      Command.SubCommands, CurrentCommandPath);
   finally
     Renderer.Free;
   end;
@@ -891,9 +982,7 @@ procedure TCLIApplication.ShowCompleteHelp;
 var
   Renderer: TCLIHelpRenderer;
 begin
-  Renderer := TCLIHelpRenderer.Create(FName, FVersion,
-    ExtractFileName(ParamStr(0)), FRootCommand, CommandSnapshot,
-    @WriteHelpLine);
+  Renderer := CreateHelpRenderer(@WriteHelpLine);
   try
     Renderer.ShowComplete;
   finally
@@ -918,9 +1007,7 @@ procedure TCLIApplication.ShowBriefHelp;
 var
   Renderer: TCLIHelpRenderer;
 begin
-  Renderer := TCLIHelpRenderer.Create(FName, FVersion,
-    ExtractFileName(ParamStr(0)), FRootCommand, CommandSnapshot,
-    @WriteHelpLine);
+  Renderer := CreateHelpRenderer(@WriteErrorHelpLine);
   try
     Renderer.ShowBrief;
   finally
@@ -941,96 +1028,6 @@ function CreateCLIApplication(const Name, Version: string;
   const RootCommand: ICommand): ICLIApplication;
 begin
   Result := TCLIApplication.Create(Name, Version, RootCommand);
-end;
-
-{ Validates a parameter value based on its type
-  @param Param The parameter to validate
-  @param Value The value to validate
-  @returns True if validation passes, False if any check fails }
-function TCLIApplication.ValidateParameterValue(const Param: ICommandParameter; const Value: string): Boolean;
-var
-  IntValue: Integer;
-  FloatValue: Double;
-  AllowedValues: TStringList;
-  i: Integer;
-  DateTimeValue: TDateTime;
-  LocalFormatSettings: TFormatSettings;
-begin
-  Result := True;
-  
-  case Param.ParamType of
-    ptInteger:
-      if not TryStrToInt(Value, IntValue) then
-      begin
-        TConsole.WriteLn(Format('Error: Parameter "%s" must be an integer', [Param.LongFlag]), ccRed);
-        Result := False;
-      end;
-      
-    ptFloat:
-      if not TryStrToFloat(Value, FloatValue) then
-      begin
-        TConsole.WriteLn(Format('Error: Parameter "%s" must be a float', [Param.LongFlag]), ccRed);
-        Result := False;
-      end;
-      
-    ptBoolean:
-      if not (SameText(Value, 'true') or SameText(Value, 'false')) then
-      begin
-        TConsole.WriteLn(Format('Error: Parameter "%s" must be "true" or "false"', [Param.LongFlag]), ccRed);
-        Result := False;
-      end;
-      
-    ptUrl:
-      if not (StartsStr('http://', Value) or StartsStr('https://', Value) or
-             StartsStr('git://', Value) or StartsStr('ssh://', Value)) then
-      begin
-        TConsole.WriteLn(Format('Error: Parameter "%s" must be a valid URL starting with http://, https://, git://, or ssh://',
-          [Param.LongFlag]), ccRed);
-        Result := False;
-      end;
-
-    ptEnum:
-      begin
-        if Param.AllowedValues = '' then
-          Exit;
-          
-        AllowedValues := SplitAllowedValues(Param.AllowedValues);
-        try
-          Result := False;
-          for i := 0 to AllowedValues.Count - 1 do
-            if SameText(Value, AllowedValues[i]) then
-            begin
-              Result := True;
-              Break;
-            end;
-            
-          if not Result then
-            TConsole.WriteLn(Format('Error: Parameter "%s" must be one of: %s',
-              [Param.LongFlag, Param.AllowedValues]), ccRed);
-        finally
-          AllowedValues.Free;
-        end;
-      end;
-    
-    ptDateTime:
-      begin
-        LocalFormatSettings := DefaultFormatSettings;
-        LocalFormatSettings.DateSeparator := '-';
-        LocalFormatSettings.ShortDateFormat := 'yyyy-mm-dd';
-        LocalFormatSettings.LongTimeFormat := 'HH:nn';
-        
-        if not TryStrToDateTime(Value, DateTimeValue, LocalFormatSettings) then
-        begin
-          TConsole.WriteLn(Format('Error: Parameter "%s" must be in format YYYY-MM-DD HH:MM',
-            [Param.LongFlag]), ccRed);
-          Result := False;
-        end;
-      end;
-    ptString,   
-    ptPath,     
-    ptArray,    
-    ptPassword: ; // no validation 
-  end;
 end;
 
 { TestValidateCommand: Public wrapper for ValidateCommand for testing }

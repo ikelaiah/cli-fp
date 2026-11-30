@@ -120,7 +120,7 @@ begin
     // Handle any unexpected errors
     on E: Exception do
     begin
-      TConsole.WriteLn('Error: ' + E.Message, ccRed);
+      TConsole.WriteErrorLn('Error: ' + E.Message, ccRed);
       ExitCode := 1;  // Return error code
     end;
   end;

@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- "Did you mean" suggestions for mistyped commands, subcommands, and options.
+- Value placeholders in help, such as `--url <url>`.
+- `TConsole.WriteErrorLn`, plain and coloured, writes a line to stderr.
+
+### Changed
+
+- **Framework errors now go to stderr instead of stdout.** Scripts that read
+  error text must capture stderr. Help, version, and completion output stay on
+  stdout; exit codes are unchanged.
+- Help columns are measured, so descriptions always line up. Defaults appear
+  inline, `false` flag defaults are hidden, and groups show `<command>` in
+  their usage line.
+- `--help-complete` lists every command under its full path.
+- Usage errors name the `--help` command to run instead of printing the whole
+  help screen.
+
+### Fixed
+
+- `-n=Ada` was stored as `Ada=`. It is now rejected with a clear message. With
+  `DebugMode` on, this form also printed password values.
+- Errors about options with only a short flag showed an empty name.
+- A stray word given to a root-only application was reported as an unknown
+  command above an empty command list.
+- `ClearLine` and cursor movement printed raw escape codes in classic Windows
+  consoles. The original console mode is restored on exit.
+
+### Documentation
+
+- Replaced Mermaid and ASCII diagrams, which the site showed as source, with
+  SVG diagrams.
+- Reduced the technical documentation and roadmap to current information.
+- README sample output is checked against the real program in CI.
+
 ## [1.6.2] - 2026-09-21
 
 ### Documentation / Maintenance
