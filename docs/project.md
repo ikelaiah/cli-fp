@@ -1,9 +1,8 @@
 # Contributing and support
 
 `cli-fp` is a small open-source framework maintained around a deliberately
-small public API. v1.6.1 reserves version flags at every command scope, fixes
-mixed-alias value ordering, and verifies the current guides with executable
-Markdown recipes. The runtime remains class-based.
+small, class-based public API. The guides are verified by executable Markdown
+recipes.
 
 ## Supported environments
 

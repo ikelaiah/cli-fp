@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-labelledby="t d" font-family="system-ui, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">cli-fp architecture</title>
+  <desc id="d">Your program uses five public units. Those units delegate to internal units for help, completion, parameter values, and text.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker>
+  </defs>
+  <rect width="100%" height="100%" rx="14" fill="#f8fafc"/>
+  <text x="30" y="42" text-anchor="start" font-size="14" font-weight="700" fill="#475569">Your program</text>
+  <rect x="30" y="54" width="900" height="52" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="480" y="85" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">TBaseCommand descendants + main program</text>
+  <path d="M480 106V142" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="30" y="140" text-anchor="start" font-size="14" font-weight="700" fill="#475569">Public units</text>
+  <rect x="30" y="152" width="172" height="66" rx="9" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="116" y="181" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">CLI.Application</text>
+  <text x="116" y="201" text-anchor="middle" font-size="13" fill="#334155">select · run</text>
+  <rect x="212" y="152" width="172" height="66" rx="9" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="298" y="181" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">CLI.Command</text>
+  <text x="298" y="201" text-anchor="middle" font-size="13" fill="#334155">options · values</text>
+  <rect x="394" y="152" width="172" height="66" rx="9" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="480" y="181" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">CLI.Parameter</text>
+  <text x="480" y="201" text-anchor="middle" font-size="13" fill="#334155">option definition</text>
+  <rect x="576" y="152" width="172" height="66" rx="9" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="662" y="181" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">CLI.Console</text>
+  <text x="662" y="201" text-anchor="middle" font-size="13" fill="#334155">colour · cursor</text>
+  <rect x="758" y="152" width="172" height="66" rx="9" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="844" y="181" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">CLI.Progress</text>
+  <text x="844" y="201" text-anchor="middle" font-size="13" fill="#334155">spinner · bar</text>
+  <path d="M480 218V262" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="30" y="254" text-anchor="start" font-size="14" font-weight="700" fill="#475569">Internal units (CLI.Internal.*)</text>
+  <rect x="30" y="268" width="172" height="66" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="116" y="297" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">Help</text>
+  <text x="116" y="317" text-anchor="middle" font-size="13" fill="#334155">help screens</text>
+  <rect x="212" y="268" width="172" height="66" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="298" y="297" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">ParameterValues</text>
+  <text x="298" y="317" text-anchor="middle" font-size="13" fill="#334155">lookup · validation</text>
+  <rect x="394" y="268" width="172" height="66" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="480" y="297" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">Completion</text>
+  <text x="480" y="317" text-anchor="middle" font-size="13" fill="#334155">candidates</text>
+  <rect x="576" y="268" width="172" height="66" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="662" y="297" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">CompletionScripts</text>
+  <text x="662" y="317" text-anchor="middle" font-size="13" fill="#334155">Bash · PowerShell</text>
+  <rect x="758" y="268" width="172" height="66" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="844" y="297" text-anchor="middle" font-size="16" font-weight="600" fill="#0f172a">Text</text>
+  <text x="844" y="317" text-anchor="middle" font-size="13" fill="#334155">sanitise · suggest</text>
+  <text x="30" y="372" text-anchor="start" font-size="13" font-weight="400" fill="#475569">Shared contracts: CLI.Interfaces   ·   Definition checks: CLI.Validation   ·   1.x exception types: CLI.Errors</text>
+</svg>

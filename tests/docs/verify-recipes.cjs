@@ -12,13 +12,16 @@ let programs = 0, invocations = 0;
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 const blocks = (file, language) => [...read(file).matchAll(/^```([^\n]*)\n([\s\S]*?)^```/gm)]
   .filter(match => match[1] === language).map(match => match[2]);
+// Returns stdout for an expected success and stderr for an expected failure.
 function run(command, args, cwd = root, expected = 0) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 120000 });
   assert.ifError(result.error);
   assert.equal(result.status, expected,
     `${command} ${args.join(' ')}\n${result.stdout}\n${result.stderr}`);
   invocations++;
-  return result.stdout;
+  if (expected === 0) return result.stdout;
+  assert.equal(result.stdout, '', `${command} must keep errors off stdout`);
+  return result.stderr;
 }
 const units = 'CLI.Interfaces, CLI.Application, CLI.Command, CLI.Console, CLI.Progress, SysUtils';
 const withoutUses = source => source.replace(/uses\s+[\s\S]*?;/, '');
@@ -58,6 +61,23 @@ function checkLinks() {
   }
   console.log('Current Markdown local links resolve');
 }
+// Every "$ ./SubCommandDemo ..." block in the README must match real output.
+function checkReadmeOutput() {
+  const dir = path.join(temp, 'readme-output');
+  fs.mkdirSync(path.join(dir, 'units'), { recursive: true });
+  run('fpc', [`-Fu${path.join(root, 'src')}`, `-FE${dir}`, `-FU${path.join(dir, 'units')}`,
+    path.join(root, 'examples/SubCommandDemo/SubCommandDemo.lpr')]);
+  const exe = path.join(dir, `SubCommandDemo${windows ? '.exe' : ''}`);
+  const samples = blocks('README.md', 'console').filter(block => block.startsWith('$ ./SubCommandDemo '));
+  assert.equal(samples.length, 2);
+  for (const sample of samples) {
+    const [command, ...expected] = sample.trimEnd().split('\n');
+    const status = expected[0].startsWith('Error:') ? 1 : 0;
+    const output = run(exe, command.split(' ').slice(2), temp, status)
+      .replace(/\r\n/g, '\n').replaceAll('SubCommandDemo.exe', 'SubCommandDemo').trimEnd();
+    assert.equal(output, expected.join('\n'));
+  }
+}
 function shellRecipe(file, index, expectedText) {
   // The checkout/cd preamble is fulfilled by this isolated local source copy.
   const language = windows ? 'powershell' : 'bash';
@@ -78,6 +98,7 @@ function shellRecipe(file, index, expectedText) {
 }
 try {
   checkLinks();
+  checkReadmeOutput();
   for (const file of ['README.md', 'docs/getting-started.md']) {
     const source = blocks(file, 'pascal')[0];
     assert.equal(source.replace(/\s+/g, ''),

@@ -75,7 +75,8 @@ A non-empty default can satisfy requiredness when the option is omitted.
 
 Flag matching is case-insensitive. The last occurrence wins across both
 aliases: `--name Alice -n Bob` and `-n Alice --NAME=Bob` both retrieve `Bob`.
-Equals syntax is supported for long options; short options use separate values.
+Equals syntax is supported for long options only: `-n=Ada` is an error, use
+`-n Ada`.
 `-v` and `--version`, including case variants, are reserved for the application
 at root, named and nested scopes. Use `-d` or long-only `--verbose` for verbosity.
 
