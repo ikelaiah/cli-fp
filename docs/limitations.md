@@ -16,7 +16,7 @@ Current boundaries, verified against the source and tests.
 - `-h` and `--help` always show help. Do not register them as user options.
 - A top-level command with subcommands always shows help when run alone. A
   nested group runs its own `Execute`; call `ShowHelp` there for the same
-  result.
+  result. Both reject options they do not define.
 - Built-in `-v`/`--version` are reserved case-insensitively at every scope and
   skip execution. This is independent of the lack of inherited user options.
 
