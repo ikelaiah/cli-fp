@@ -139,6 +139,7 @@ try {
   expect(howRoot, ['--verbose=false'], 'Running the default action');
   const howNested = compile(program(commandBlocks[4], how[3]));
   expect(howNested, ['repo', 'clone', '--url', 'https://example.com/project.git'], 'Cloning a repository');
+  expect(howNested, ['repo'], 'Clone a repository');
   for (let i = 0; i < commandBlocks.length; i += 2) {
     const exe = compile(program(commandBlocks[i], commandBlocks[i + 1]));
     const args = [[], ['greet', '--name', 'Ada'], ['repo', 'clone', '--url', 'https://example.com/project.git']][i / 2];

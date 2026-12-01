@@ -15,7 +15,7 @@ For people changing cli-fp itself. To build a CLI, start with
 | --- | --- |
 | `CLI.Interfaces` | Contracts shared by every other unit |
 | `CLI.Application` | Command selection, parsing, dispatch, error output |
-| `CLI.Command` | `TBaseCommand`: option registration and value lookup |
+| `CLI.Command` | `TBaseCommand`: option registration and value lookup; `TGroupCommand`: help-only groups |
 | `CLI.Parameter` | Immutable option definition |
 | `CLI.Validation` | Checks on names, flags, and command trees at registration |
 | `CLI.Console` | Colour, cursor movement, text sanitising on write |

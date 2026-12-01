@@ -109,29 +109,19 @@ shows application help instead of running an action.
 
 ## Subcommand
 
-A nested CLI has a parent command object and a child command object. Both
-descend from `TBaseCommand` and must implement `Execute`; the parent can act
-as a group even when its method only returns success:
+A nested CLI has a parent command object and a child command object. The parent
+is a `TGroupCommand`, which shows its own help when run alone, so only the child
+needs a class:
 
 ```pascal
 uses
   CLI.Command;
 
 type
-  TRepoCommand = class(TBaseCommand)
-  public
-    function Execute: Integer; override;
-  end;
-
   TCloneCommand = class(TBaseCommand)
   public
     function Execute: Integer; override;
   end;
-
-function TRepoCommand.Execute: Integer;
-begin
-  Result := 0;
-end;
 
 function TCloneCommand.Execute: Integer;
 begin
@@ -146,11 +136,11 @@ This **program-setup fragment** builds `tool repo clone`. It needs
 ```pascal
 var
   App: ICLIApplication;
-  Repo: TRepoCommand;
+  Repo: TGroupCommand;
   Clone: TCloneCommand;
 begin
   App := CreateCLIApplication('tool', '1.0.0');
-  Repo := TRepoCommand.Create('repo', 'Repository operations');
+  Repo := TGroupCommand.Create('repo', 'Repository operations');
   Clone := TCloneCommand.Create('clone', 'Clone a repository');
   Clone.AddUrlParameter('-u', '--url', 'Repository URL', True);
   Repo.AddSubCommand(Clone);
@@ -159,7 +149,8 @@ begin
 end.
 ```
 
-This accepts `tool repo clone --url https://example.com/project.git`. A group
+This accepts `tool repo clone --url https://example.com/project.git`, and
+`tool repo` lists the subcommands. Groups can hold other groups. A group
 does not receive options from its children. For a runnable nested example, see
 [SubCommandDemo](https://github.com/ikelaiah/cli-fp/tree/main/examples/SubCommandDemo).
 

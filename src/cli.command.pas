@@ -208,6 +208,15 @@ type
 
   end;
 
+  { TGroupCommand - A command that only holds subcommands
+    Running it alone shows its help, at any depth. }
+  TGroupCommand = class(TBaseCommand)
+  public
+    { Shows the group's help
+      @returns Always 0 }
+    function Execute: Integer; override;
+  end;
+
 implementation
 
 uses
@@ -485,6 +494,14 @@ begin
     TConsole.WriteLn(Text, Color)
   else
     TConsole.WriteLn(Text);
+end;
+
+{ TGroupCommand }
+
+function TGroupCommand.Execute: Integer;
+begin
+  ShowHelp;
+  Result := 0;
 end;
 
 end.

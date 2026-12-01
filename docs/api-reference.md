@@ -16,7 +16,7 @@ variables or states the command pattern it depends on.
 | --- | --- |
 | `CLI.Interfaces` | `ICommand`, `ICLIApplication`, parameter and progress interfaces |
 | `CLI.Application` | Application factory, concrete debugging/completion support |
-| `CLI.Command` | `TBaseCommand` and parameter registration helpers |
+| `CLI.Command` | `TBaseCommand`, `TGroupCommand`, and parameter registration helpers |
 | `CLI.Parameter` | Low-level `ICommandParameter` construction |
 | `CLI.Console` | Coloured terminal output and cursor control |
 | `CLI.Progress` | Spinners and progress bars |
@@ -114,13 +114,23 @@ whether the user supplied the option. After parsing:
 
 An omitted `AddFlag` normally returns `True` with `'false'` because its default
 is non-empty. Requiredness and type validation use this same lookup contract.
-`ShowHelp` is also protected, for a command that intentionally
-acts as a help-only group.
+`ShowHelp` is also protected, for a command that shows its own help. For a
+help-only group, use `TGroupCommand`.
 
 Date/time and array values are retrieved through the same protected string
 helper: date/time text uses `YYYY-MM-DD HH:MM`, and arrays are returned as the
 raw comma-separated text. cli-fp 1.x has no separate typed getter; convert or
 split these values in the command that owns their application meaning.
+
+### `TGroupCommand`
+
+```pascal
+Repo := TGroupCommand.Create('repo', 'Repository operations');
+Repo.AddSubCommand(Clone);
+```
+
+A `TBaseCommand` that holds subcommands. Run alone, at any depth, it shows its
+help and returns 0. Create it directly; no subclass is needed.
 
 ### Register parameters
 

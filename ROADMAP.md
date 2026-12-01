@@ -7,10 +7,6 @@ completion code.
 
 Finished work is in the [changelog](CHANGELOG.md).
 
-## Next 1.x — To Decide
-
-- Show help for nested groups automatically, as for top-level groups.
-
 ## v2.0.0 — Make Execution State Explicit
 
 - Design positional arguments and the `--` terminator together.
