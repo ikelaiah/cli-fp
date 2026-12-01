@@ -25,6 +25,7 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v1.7.1 | 2026-12-01 | Group options, Windows spinners |
 | v1.7.0 | 2026-12-01 | Pleasant output: aligned help, short errors, stderr |
 | v1.6.2 | 2026-09-21 | Documentation publishing on DocSprout |
 | v1.6.1 | 2026-09-15 | Reserved version flags, alias ordering |

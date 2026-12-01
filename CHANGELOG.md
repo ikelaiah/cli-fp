@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-01
+
 ### Fixed
 
 - A top-level group ignored unknown or malformed options: `repo --bogus` showed
@@ -17,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   system used UTF-8. All styles now show the right symbols.
 - The `.bashrc` completion warning no longer starts with a symbol that Windows
   code pages cannot show.
+
+### Added
+
+- `TProgressIndicator.WriteContent`, a protected virtual method.
 
 ## [1.7.0] - 2026-12-01
 
@@ -698,7 +704,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/ikelaiah/cli-fp/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/ikelaiah/cli-fp/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/ikelaiah/cli-fp/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/ikelaiah/cli-fp/compare/v1.6.0...v1.6.1
