@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Unicode text printed with `TConsole`, and Unicode progress captions, appeared
+  as garbage or `?` in most Windows consoles.
+
 ## [1.7.1] - 2026-12-01
 
 ### Fixed

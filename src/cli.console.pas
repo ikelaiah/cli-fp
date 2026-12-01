@@ -347,7 +347,7 @@ end;
   @param Text The text to write }
 class procedure TConsole.Write(const Text: string);
 begin
-  System.Write(SanitizeTerminalText(Text));
+  WriteTerminalText(Output, SanitizeTerminalText(Text));
 end;
 
 { Write: Outputs colored text without line ending
@@ -358,7 +358,7 @@ class procedure TConsole.Write(const Text: string; const FgColor: TConsoleColor)
 begin
   SetForegroundColor(FgColor);
   try
-    System.Write(SanitizeTerminalText(Text));
+    Write(Text);
   finally
     ResetColors;
   end;
@@ -368,7 +368,8 @@ end;
   @param Text The text to write }
 class procedure TConsole.WriteLn(const Text: string);
 begin
-  System.WriteLn(SanitizeTerminalText(Text));
+  Write(Text);
+  System.WriteLn;
 end;
 
 { WriteLn: Outputs colored text with line ending
@@ -379,7 +380,7 @@ class procedure TConsole.WriteLn(const Text: string; const FgColor: TConsoleColo
 begin
   SetForegroundColor(FgColor);
   try
-    System.WriteLn(SanitizeTerminalText(Text));
+    WriteLn(Text);
   finally
     ResetColors;
   end;
@@ -388,7 +389,8 @@ end;
 class procedure TConsole.WriteErrorLn(const Text: string);
 begin
   Flush(Output);  // Keep both streams in order on a shared terminal
-  System.WriteLn(StdErr, SanitizeTerminalText(Text));
+  WriteTerminalText(StdErr, SanitizeTerminalText(Text));
+  System.WriteLn(StdErr);
   Flush(StdErr);
 end;
 

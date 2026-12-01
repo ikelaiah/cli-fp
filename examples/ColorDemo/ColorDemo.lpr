@@ -117,10 +117,10 @@ begin
     ShowGreeting(UserName);
     ShowFooter;
   except
-    // Handle any errors with a red X symbol
+    // Show errors in red
     on E: Exception do
     begin
-      TConsole.WriteErrorLn('  ✘ Error: ' + E.Message, ccRed);
+      TConsole.WriteErrorLn('  Error: ' + E.Message, ccRed);
       Result := 1;  // Return error code
     end;
   end;

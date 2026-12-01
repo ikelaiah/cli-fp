@@ -31,6 +31,21 @@ redirected output. All three writers also have uncoloured overloads. See
 [ColorDemo](https://github.com/ikelaiah/cli-fp/tree/main/examples/ColorDemo)
 for a runnable program.
 
+### Unicode on Windows
+
+- Symbols such as `'✔'` work in any console whose font contains them. Save the
+  source file as UTF-8.
+- If Windows does not use UTF-8 as its system code page, Free Pascal can damage
+  symbols when it joins strings. Write them in separate calls:
+
+```pascal
+TConsole.Write('✔ ', ccGreen);
+TConsole.WriteLn(FileName);
+```
+
+- Progress captions and help text are joined too, so keep them ASCII or within
+  the system code page if you compile with `-FcUTF8`.
+
 ## Spinner
 
 Use a spinner when the duration is unknown. This complete **`Execute`-method
