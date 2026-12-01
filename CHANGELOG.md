@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `TGroupCommand`, a command that shows its help when run alone, at any depth.
+  Use it instead of writing a class for each command group.
+
 ## [1.7.2] - 2026-12-01
 
 ### Fixed

@@ -23,6 +23,8 @@ type
     FApp: TCLIApplication;
     FOutput: TStringList;
     function RunTool(const Args: array of string): Integer;
+    { Adds "repo remote add" and returns the last command. }
+    function AddRemoteGroup: TSilentCommand;
     procedure AssertShows(const Expected: string);
     procedure AssertHides(const Unexpected: string);
     { Returns the column at which Text starts on the line containing it. }
@@ -49,6 +51,9 @@ type
     procedure GroupAcceptsItsOwnOptions;
     procedure GroupRejectsMalformedOptions;
     procedure NestedErrorsNameTheFullPath;
+    procedure NestedGroupShowsHelp;
+    procedure NestedGroupRejectsUnknownOptions;
+    procedure NestedGroupRunsItsSubcommands;
     procedure RedirectedSpinnerWritesUtf8;
     procedure RedirectedTextWritesUtf8;
     {$IFDEF WINDOWS}
@@ -103,6 +108,16 @@ begin
     Values[i] := Args[i];
   FOutput.Clear;
   Result := FApp.TestExecuteAndCapture(Values, FOutput);
+end;
+
+function TOutputTests.AddRemoteGroup: TSilentCommand;
+var
+  Remote: TGroupCommand;
+begin
+  Remote := TGroupCommand.Create('remote', 'Remote commands');
+  Result := TSilentCommand.Create('add', 'Add a remote');
+  Remote.AddSubCommand(Result);
+  (FApp.Commands[0] as TSilentCommand).AddSubCommand(Remote);
 end;
 
 procedure TOutputTests.AssertShows(const Expected: string);
@@ -309,6 +324,50 @@ begin
   FApp.RegisterCommand(Team);
   AssertEquals(1, RunTool(['team', 'member', 'stray']));
   AssertShows('Unknown subcommand "stray" for team member');
+end;
+
+procedure TOutputTests.NestedGroupShowsHelp;
+var
+  SavedOutput: Text;
+  FileName: string;
+  ExitCode: Integer;
+begin
+  AddRemoteGroup;
+  FileName := GetTempFileName(GetTempDir, 'cli-fp-group-');
+  SavedOutput := Output;
+  AssignFile(Output, FileName);
+  Rewrite(Output);
+  try
+    ExitCode := RunTool(['repo', 'remote']);
+  finally
+    Close(Output);
+    Output := SavedOutput;
+  end;
+  try
+    FOutput.LoadFromFile(FileName);
+    AssertEquals(0, ExitCode);
+    AssertShows('Remote commands');
+    AssertShows('Add a remote');
+    AssertShows('<command> [options]');
+  finally
+    DeleteFile(FileName);
+  end;
+end;
+
+procedure TOutputTests.NestedGroupRejectsUnknownOptions;
+begin
+  AddRemoteGroup;
+  AssertEquals(1, RunTool(['repo', 'remote', '--bogus']));
+  AssertShows('Unknown parameter "--bogus"');
+end;
+
+procedure TOutputTests.NestedGroupRunsItsSubcommands;
+var
+  Add: TSilentCommand;
+begin
+  Add := AddRemoteGroup;
+  AssertEquals(0, RunTool(['repo', 'remote', 'add']));
+  AssertEquals(1, Add.Executions);
 end;
 
 procedure TOutputTests.RedirectedSpinnerWritesUtf8;

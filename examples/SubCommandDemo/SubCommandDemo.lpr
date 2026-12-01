@@ -3,7 +3,7 @@
   This program demonstrates creating a Git-like repository manager with
   subcommands organized in a tree structure:
 
-  repo                    (root command)
+  repo                    (command group)
   ├── init                (subcommand)
   │   ├── --path          (optional parameter)
   │   └── --bare          (flag parameter)
@@ -35,13 +35,6 @@ uses
   CLI.Console;      // Colored console output
 
 type
-  { Base command for repo operations
-    This is the root command that serves as a container for subcommands }
-  TRepoCommand = class(TBaseCommand)
-  public
-    function Execute: Integer; override;
-  end;
-
   { Init command - Initializes a new repository
     Supports:
     - Optional path parameter
@@ -60,13 +53,6 @@ type
     function Execute: Integer; override;
   end;
 
-  { Remote command group - Container for remote-related commands
-    This command doesn't do anything itself but groups remote subcommands }
-  TRemoteCommand = class(TBaseCommand)
-  public
-    function Execute: Integer; override;
-  end;
-
   { Remote add command - Adds a new remote repository reference
     Requires both name and URL parameters }
   TRemoteAddCommand = class(TBaseCommand)
@@ -80,15 +66,6 @@ type
   public
     function Execute: Integer; override;
   end;
-
-{ TRepoCommand implementation
-  This is a command group, so it just shows help when executed directly }
-function TRepoCommand.Execute: Integer;
-begin
-  // Command groups should show help instead of doing any action
-  ShowHelp;
-  Result := 0;  // Return success
-end;
 
 { TRepoInitCommand implementation
   Handles repository initialization with optional path and bare flag }
@@ -150,14 +127,6 @@ begin
   TConsole.WriteLn('  Depth: ' + Depth, ccWhite);
 end;
 
-{ TRemoteCommand implementation
-  Another command group that just shows help }
-function TRemoteCommand.Execute: Integer;
-begin
-  ShowHelp;
-  Result := 0;
-end;
-
 { TRemoteAddCommand implementation
   Adds a new remote with name and URL }
 function TRemoteAddCommand.Execute: Integer;
@@ -208,10 +177,10 @@ end;
 { Main program variables }
 var
   App: ICLIApplication;          // Main application interface
-  RepoCmd: TRepoCommand;         // Root command for repo operations
+  RepoCmd: TGroupCommand;        // Shows its help when run alone
   InitCmd: TRepoInitCommand;     // Init subcommand
   CloneCmd: TRepoCloneCommand;   // Clone subcommand
-  RemoteCmd: TRemoteCommand;     // Remote command group
+  RemoteCmd: TGroupCommand;      // A group inside a group
   RemoteAddCmd: TRemoteAddCommand;     // Remote add subcommand
   RemoteRemoveCmd: TRemoteRemoveCommand; // Remote remove subcommand
 
@@ -222,7 +191,7 @@ begin
     App := CreateCLIApplication('RepoManager', '1.0.0');
 
     // Create and register the main repo command group
-    RepoCmd := TRepoCommand.Create('repo', 'Repository management commands');
+    RepoCmd := TGroupCommand.Create('repo', 'Repository management commands');
     App.RegisterCommand(RepoCmd);
 
     // Create and configure init command
@@ -240,7 +209,7 @@ begin
     RepoCmd.AddSubCommand(CloneCmd);
 
     // Create remote command group
-    RemoteCmd := TRemoteCommand.Create('remote', 'Remote repository commands');
+    RemoteCmd := TGroupCommand.Create('remote', 'Remote repository commands');
     RepoCmd.AddSubCommand(RemoteCmd);
 
     // Create and configure remote add command

@@ -99,18 +99,19 @@ then call `App.RegisterCommand(Greet)`.
 
 ## How do I add a subcommand?
 
-A parent and child are both command objects. This **setup fragment** assumes
-`TRepoCommand` and `TCloneCommand` are declared `TBaseCommand` descendants,
-each with its own `Execute` override; it registers only the top-level object:
+A parent and child are both command objects. `TGroupCommand` comes from
+`CLI.Command` and shows its own help when run alone. This **setup fragment**
+assumes `TCloneCommand` is a declared `TBaseCommand` descendant with its own
+`Execute` override; it registers only the top-level object:
 
 ```pascal
 var
   App: ICLIApplication;
-  Repo: TRepoCommand;
+  Repo: TGroupCommand;
   Clone: TCloneCommand;
 begin
   App := CreateCLIApplication('tool', '1.0.0');
-  Repo := TRepoCommand.Create('repo', 'Repository operations');
+  Repo := TGroupCommand.Create('repo', 'Repository operations');
   Clone := TCloneCommand.Create('clone', 'Clone a repository');
   Clone.AddUrlParameter('-u', '--url', 'Repository URL', True);
   Repo.AddSubCommand(Clone);
