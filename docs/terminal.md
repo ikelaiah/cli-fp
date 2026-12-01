@@ -56,6 +56,9 @@ end;
 
 Always stop the indicator in `finally`.
 
+`ssLine` is plain ASCII. The other styles use Unicode symbols and need a
+terminal font that contains them.
+
 `Update` renders immediately; it does not sleep. Choose the refresh cadence in
 the work loop that calls it.
 

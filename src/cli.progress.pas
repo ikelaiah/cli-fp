@@ -45,6 +45,9 @@ type
 
     function ComposeText(const BaseText, ACaption: string): string; virtual;
     procedure RenderText(const Text: string); virtual;
+
+    { Writes the sanitized text of one rendered line }
+    procedure WriteContent(const Text: string); virtual;
   public
     constructor Create; virtual;
 
@@ -76,6 +79,8 @@ type
     FStyle: TSpinnerStyle;     // Current spinner style
     FFrame: Integer;           // Current frame in the animation
     FFrames: array of string;  // Animation frames for current style
+  protected
+    procedure WriteContent(const Text: string); override;
   public
     { Creates a new spinner with specified style
       @param AStyle The visual style to use for the spinner }
@@ -129,6 +134,32 @@ function CreateProgressBar(const Total: Integer; const Width: Integer = 10): IPr
 
 implementation
 
+uses
+  {$IFDEF WINDOWS}Windows, {$ENDIF}StrUtils;
+
+{ Writes a UTF-8 symbol. A Windows console receives it as UTF-16, because Write
+  would convert it through code pages that rarely contain such symbols. }
+procedure WriteSymbol(const Symbol: string);
+{$IFDEF WINDOWS}
+var
+  Handle: THandle;
+  Mode, Written: DWORD;
+  Wide: UnicodeString;
+begin
+  Handle := TTextRec(Output).Handle;
+  if GetConsoleMode(Handle, Mode) then
+  begin
+    Wide := UTF8Decode(Symbol);
+    Flush(Output);
+    WriteConsoleW(Handle, PWideChar(Wide), Length(Wide), Written, nil);
+    Exit;
+  end;
+{$ELSE}
+begin
+{$ENDIF}
+  Write(Symbol);
+end;
+
 { TProgressIndicator }
 
 constructor TProgressIndicator.Create;
@@ -153,11 +184,16 @@ begin
   SanitizedText := SanitizeTerminalText(Text);
   CurrentLength := Length(SanitizedText);
   Write(#13);
-  Write(SanitizedText);
+  WriteContent(SanitizedText);
   if CurrentLength < FLastRenderLength then
     Write(StringOfChar(' ', FLastRenderLength - CurrentLength));
   FLastRenderLength := CurrentLength;
   Flush(Output);
+end;
+
+procedure TProgressIndicator.WriteContent(const Text: string);
+begin
+  Write(Text);
 end;
 
 procedure TProgressIndicator.Start;
@@ -198,6 +234,20 @@ begin
     ssBar:
       FFrames := ['▏', '▎', '▍', '▌', '▋', '▊', '▉', '█', '▊', '▋', '▌', '▍', '▎', '▏'];
   end;
+end;
+
+procedure TSpinner.WriteContent(const Text: string);
+var
+  Frame: string;
+begin
+  Frame := FFrames[FFrame];
+  if not StartsStr(Frame, Text) then
+  begin
+    inherited WriteContent(Text);
+    Exit;
+  end;
+  WriteSymbol(Frame);
+  Write(Copy(Text, Length(Frame) + 1, MaxInt));
 end;
 
 procedure TSpinner.Update(const Progress: Integer; const ACaption: string);

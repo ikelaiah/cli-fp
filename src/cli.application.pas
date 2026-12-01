@@ -514,7 +514,7 @@ begin
       ((Pos('.bashrc', LowerCase(ArgumentAt(2))) > 0) or
        (Pos('.bash_profile', LowerCase(ArgumentAt(2))) > 0)) then
     begin
-      TConsole.WriteErrorLn('⚠️  Warning: Do NOT write completion scripts directly to .bashrc or .bash_profile! Source them instead to avoid polluting your shell config.', ccYellow);
+      TConsole.WriteErrorLn('Warning: Do NOT write completion scripts directly to .bashrc or .bash_profile! Source them instead to avoid polluting your shell config.', ccYellow);
       TConsole.WriteErrorLn('Example:');
       TConsole.WriteErrorLn('  ./'+ExtractFileName(ParamStr(0))+' --completion-file > myapp-completion.sh');
       TConsole.WriteErrorLn('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');

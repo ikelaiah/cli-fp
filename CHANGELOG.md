@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   help and returned 0. It now reports the error and returns 1. `repo` alone
   still shows help and returns 0.
 - Unknown-subcommand errors below a nested group name the full path.
+- Unicode spinners printed garbage or `?` in Windows consoles unless the whole
+  system used UTF-8. All styles now show the right symbols.
+- The `.bashrc` completion warning no longer starts with a symbol that Windows
+  code pages cannot show.
 
 ## [1.7.0] - 2026-12-01
 
