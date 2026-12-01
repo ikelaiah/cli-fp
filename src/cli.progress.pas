@@ -135,30 +135,7 @@ function CreateProgressBar(const Total: Integer; const Width: Integer = 10): IPr
 implementation
 
 uses
-  {$IFDEF WINDOWS}Windows, {$ENDIF}StrUtils;
-
-{ Writes a UTF-8 symbol. A Windows console receives it as UTF-16, because Write
-  would convert it through code pages that rarely contain such symbols. }
-procedure WriteSymbol(const Symbol: string);
-{$IFDEF WINDOWS}
-var
-  Handle: THandle;
-  Mode, Written: DWORD;
-  Wide: UnicodeString;
-begin
-  Handle := TTextRec(Output).Handle;
-  if GetConsoleMode(Handle, Mode) then
-  begin
-    Wide := UTF8Decode(Symbol);
-    Flush(Output);
-    WriteConsoleW(Handle, PWideChar(Wide), Length(Wide), Written, nil);
-    Exit;
-  end;
-{$ELSE}
-begin
-{$ENDIF}
-  Write(Symbol);
-end;
+  StrUtils;
 
 { TProgressIndicator }
 
@@ -193,7 +170,7 @@ end;
 
 procedure TProgressIndicator.WriteContent(const Text: string);
 begin
-  Write(Text);
+  WriteTerminalText(Output, Text);
 end;
 
 procedure TProgressIndicator.Start;
@@ -246,8 +223,9 @@ begin
     inherited WriteContent(Text);
     Exit;
   end;
-  WriteSymbol(Frame);
-  Write(Copy(Text, Length(Frame) + 1, MaxInt));
+  // Apart from the caption, which may use another encoding
+  WriteTerminalText(Output, Frame);
+  inherited WriteContent(Copy(Text, Length(Frame) + 1, MaxInt));
 end;
 
 procedure TSpinner.Update(const Progress: Integer; const ACaption: string);

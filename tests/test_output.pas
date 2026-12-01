@@ -8,7 +8,8 @@ interface
 
 uses
   {$IFDEF WINDOWS}Windows, {$ENDIF}Classes, SysUtils, fpcunit, testregistry,
-  CLI.Application, CLI.Command, CLI.Interfaces, CLI.Progress;
+  CLI.Application, CLI.Command, CLI.Interfaces, CLI.Progress,
+  CLI.Console;
 
 type
   TSilentCommand = class(TBaseCommand)
@@ -49,8 +50,15 @@ type
     procedure GroupRejectsMalformedOptions;
     procedure NestedErrorsNameTheFullPath;
     procedure RedirectedSpinnerWritesUtf8;
+    procedure RedirectedTextWritesUtf8;
     {$IFDEF WINDOWS}
     procedure ConsoleSpinnerIgnoresCodePages;
+    procedure ConsoleTextIgnoresCodePages;
+    procedure ConsoleTextKeepsItsOrder;
+    procedure ConsoleTextDecodesOtherEncodings;
+    procedure ConsoleErrorsIgnoreCodePages;
+    procedure ConsoleCaptionsIgnoreCodePages;
+    procedure LongConsoleTextIsComplete;
     {$ENDIF}
   end;
 
@@ -332,6 +340,33 @@ begin
   end;
 end;
 
+procedure TOutputTests.RedirectedTextWritesUtf8;
+const
+  Cross = #$E2#$9C#$98;
+var
+  SavedOutput: Text;
+  FileName: string;
+begin
+  FileName := GetTempFileName(GetTempDir, 'cli-fp-text-');
+  SavedOutput := Output;
+  AssignFile(Output, FileName);
+  Rewrite(Output);
+  try
+    TConsole.Write(Cross);
+    TConsole.WriteLn(' Failed');
+  finally
+    Close(Output);
+    Output := SavedOutput;
+  end;
+  try
+    FOutput.LoadFromFile(FileName);
+    AssertEquals(1, FOutput.Count);
+    AssertEquals(Cross + ' Failed', FOutput[0]);
+  finally
+    DeleteFile(FileName);
+  end;
+end;
+
 {$IFDEF WINDOWS}
 procedure TOutputTests.ConsoleSpinnerIgnoresCodePages;
 const
@@ -380,6 +415,169 @@ begin
     TTextRec(Output).Handle := SavedHandle;
     SetTextCodePage(Output, SavedCodePage);
     CloseHandle(Screen);
+  end;
+end;
+
+type
+  { Points a stream at a hidden console that uses a legacy code page. }
+  TLegacyConsole = class
+  private
+    FStream: ^Text;
+    FScreen, FSavedHandle: THandle;
+    FSavedCodePage: TSystemCodePage;
+  public
+    constructor Create(var Stream: Text);
+    destructor Destroy; override;
+    function Shown(const Count: Integer): UnicodeString;
+  end;
+
+constructor TLegacyConsole.Create(var Stream: Text);
+const
+  LegacyCodePage = 437;
+var
+  Security: TSecurityAttributes;
+  Size: TCoord;
+begin
+  Security := Default(TSecurityAttributes);
+  Security.nLength := SizeOf(Security);
+  FScreen := CreateConsoleScreenBuffer(GENERIC_READ or GENERIC_WRITE, 0,
+    Security, CONSOLE_TEXTMODE_BUFFER, nil);
+  if FScreen = INVALID_HANDLE_VALUE then
+    raise EIgnoredTest.Create('Needs a console');
+  Size.X := 120;
+  Size.Y := 120;
+  SetConsoleScreenBufferSize(FScreen, Size);
+  Flush(Stream);
+  FStream := @Stream;
+  FSavedHandle := TTextRec(Stream).Handle;
+  FSavedCodePage := GetTextCodePage(Stream);
+  TTextRec(Stream).Handle := FScreen;
+  SetTextCodePage(Stream, LegacyCodePage);
+end;
+
+destructor TLegacyConsole.Destroy;
+begin
+  if FStream <> nil then
+  begin
+    Flush(FStream^);
+    TTextRec(FStream^).Handle := FSavedHandle;
+    SetTextCodePage(FStream^, FSavedCodePage);
+    CloseHandle(FScreen);
+  end;
+  inherited Destroy;
+end;
+
+{ Returns the first Count characters on the console. }
+function TLegacyConsole.Shown(const Count: Integer): UnicodeString;
+var
+  Origin: TCoord;
+  Done: DWORD;
+begin
+  Flush(FStream^);
+  Origin.X := 0;
+  Origin.Y := 0;
+  Result := '';
+  SetLength(Result, Count);
+  ReadConsoleOutputCharacterW(FScreen, @Result[1], Count, Origin, Done);
+end;
+
+procedure TOutputTests.ConsoleTextIgnoresCodePages;
+var
+  Console: TLegacyConsole;
+begin
+  Console := TLegacyConsole.Create(Output);
+  try
+    TConsole.WriteLn(#$E2#$9C#$98' '#$E2#$96#$BA);
+    AssertTrue(Console.Shown(4) = #$2718' '#$25BA' ');
+  finally
+    Console.Free;
+  end;
+end;
+
+procedure TOutputTests.ConsoleTextKeepsItsOrder;
+var
+  Console: TLegacyConsole;
+begin
+  Console := TLegacyConsole.Create(Output);
+  try
+    TConsole.Write('a');
+    TConsole.Write(#$E2#$9C#$98);
+    TConsole.Write('b');
+    AssertTrue(Console.Shown(3) = 'a'#$2718'b');
+  finally
+    Console.Free;
+  end;
+end;
+
+procedure TOutputTests.ConsoleTextDecodesOtherEncodings;
+var
+  Console: TLegacyConsole;
+  Tagged: RawByteString;
+  Value: string;
+begin
+  Tagged := 'caf'#$E9;
+  SetCodePage(Tagged, 1252, False);
+  Value := Tagged;
+  Console := TLegacyConsole.Create(Output);
+  try
+    TConsole.Write(Value);
+    AssertTrue(Console.Shown(4) = 'caf'#$00E9);
+  finally
+    Console.Free;
+  end;
+end;
+
+procedure TOutputTests.ConsoleErrorsIgnoreCodePages;
+var
+  Console: TLegacyConsole;
+begin
+  Console := TLegacyConsole.Create(StdErr);
+  try
+    TConsole.WriteErrorLn(#$E2#$9C#$98'x');
+    AssertTrue(Console.Shown(2) = #$2718'x');
+  finally
+    Console.Free;
+  end;
+end;
+
+procedure TOutputTests.ConsoleCaptionsIgnoreCodePages;
+var
+  Console: TLegacyConsole;
+  Bar: IProgressIndicator;
+begin
+  Console := TLegacyConsole.Create(Output);
+  try
+    Bar := CreateProgressBar(100, 2);
+    Bar.Start;
+    Bar.Update(50, #$E2#$9C#$98);
+    AssertTrue(Console.Shown(11) = '[= ]  50% '#$2718);
+  finally
+    Console.Free;
+  end;
+end;
+
+procedure TOutputTests.LongConsoleTextIsComplete;
+const
+  Cross = #$E2#$9C#$98;
+  Columns = 8100;  // More than one console write
+var
+  Console: TLegacyConsole;
+  Value: string;
+  Shown: UnicodeString;
+  i: Integer;
+begin
+  Value := '';
+  for i := 1 to Columns do
+    Value := Value + Cross;
+  Console := TLegacyConsole.Create(Output);
+  try
+    TConsole.Write(Value);
+    Shown := Console.Shown(Columns);
+    for i := 1 to Columns do
+      if Shown[i] <> #$2718 then
+        Fail('Missing symbol at ' + IntToStr(i));
+  finally
+    Console.Free;
   end;
 end;
 {$ENDIF}
