@@ -103,6 +103,24 @@ Use `TryStrToFloat` for a float and `SameText(RawValue, 'true')` for an
 explicit Boolean. This string-based lookup is a current API boundary, not an
 indication that validation was skipped.
 
+## How options appear in help
+
+Write only what the option means. Help adds a value placeholder from the type
+and one bracket with everything else the reader needs:
+
+```pascal
+Cmd.AddEnumParameter('-l', '--log-level', 'Logging verbosity level',
+  'debug|info|warn|error', False, 'info');
+Cmd.AddArrayParameter('-t', '--tags', 'Tags to apply', True);
+```
+
+```text
+  -l, --log-level <choice>  Logging verbosity level (one of: debug, info, warn, error; default: info)
+  -t, --tags <list>         Tags to apply (required; comma-separated)
+```
+
+`Description` keeps the text you passed.
+
 ## Validation at a glance
 
 - Integer and float values must parse as their respective Pascal types.

@@ -220,11 +220,9 @@ type
 implementation
 
 uses
-  CLI.Internal.ParameterValues, CLI.Internal.Help, CLI.Validation;
+  CLI.Internal.ParameterValues, CLI.Internal.Help, CLI.Internal.Text,
+  CLI.Validation;
 
-{ Constructor: Creates new command instance
-  @param AName Command name as used in CLI
-  @param ADescription Command description for help text }
 constructor TBaseCommand.Create(const AName, ADescription: string);
 begin
   inherited Create;
@@ -240,7 +238,6 @@ begin
   FDescription := ADescription;
 end;
 
-{ Destructor: Cleans up command resources }
 destructor TBaseCommand.Destroy;
 begin
   SetLength(FParameters, 0);
@@ -249,36 +246,26 @@ begin
   inherited;
 end;
 
-{ GetName: Returns command name
-  @returns String containing command name }
 function TBaseCommand.GetName: string;
 begin
   Result := FName;
 end;
 
-{ GetDescription: Returns command description
-  @returns String containing command description }
 function TBaseCommand.GetDescription: string;
 begin
   Result := FDescription;
 end;
 
-{ GetParameters: Returns array of command parameters
-  @returns Array of ICommandParameter }
 function TBaseCommand.GetParameters: specialize TArray<ICommandParameter>;
 begin
   Result := FParameters;
 end;
 
-{ GetSubCommands: Returns array of subcommands
-  @returns Array of ICommand }
 function TBaseCommand.GetSubCommands: specialize TArray<ICommand>;
 begin
   Result := FSubCommands;
 end;
 
-{ AddParameter: Adds a parameter to the command
-  @param Parameter The parameter to add }
 procedure TBaseCommand.AddParameter(const Parameter: ICommandParameter);
 var
   Existing: ICommandParameter;
@@ -297,14 +284,6 @@ begin
   FParameters[High(FParameters)] := Parameter;
 end;
 
-{ AddParameter: Adds a parameter to the command with direct values
-  @param ShortFlag Short form flag (e.g., '-n')
-  @param LongFlag Long form flag (e.g., '--name')
-  @param Description Parameter description for help
-  @param Required Whether parameter is required
-  @param ParamType Parameter data type
-  @param DefaultValue Default value if not provided
-  @param AllowedValues Pipe-separated list of allowed values (e.g., 'debug|info|warn|error') }
 procedure TBaseCommand.AddParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean; ParamType: TParameterType; const DefaultValue: string = '';
   const AllowedValues: string = '');
@@ -316,21 +295,18 @@ begin
   AddParameter(Param);
 end;
 
-{ AddStringParameter: Helper to add a string parameter }
 procedure TBaseCommand.AddStringParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean = False; const DefaultValue: string = '');
 begin
   AddParameter(ShortFlag, LongFlag, Description, Required, ptString, DefaultValue);
 end;
 
-{ AddIntegerParameter: Helper to add an integer parameter }
 procedure TBaseCommand.AddIntegerParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean = False; const DefaultValue: string = '');
 begin
   AddParameter(ShortFlag, LongFlag, Description, Required, ptInteger, DefaultValue);
 end;
 
-{ AddFlag: Helper to add a boolean flag parameter }
 procedure TBaseCommand.AddFlag(const ShortFlag, LongFlag, Description: string;
   const DefaultValue: string = 'false');
 begin
@@ -345,60 +321,48 @@ begin
   AddParameter(ShortFlag, LongFlag, Description, Required, ptBoolean, DefaultValue);
 end;
 
-{ AddFloatParameter: Helper to add a float parameter }
 procedure TBaseCommand.AddFloatParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean = False; const DefaultValue: string = '');
 begin
   AddParameter(ShortFlag, LongFlag, Description, Required, ptFloat, DefaultValue);
 end;
 
-{ AddPathParameter: Helper to add a file/directory path parameter }
 procedure TBaseCommand.AddPathParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean = False; const DefaultValue: string = '');
 begin
   AddParameter(ShortFlag, LongFlag, Description, Required, ptPath, DefaultValue);
 end;
 
-{ AddEnumParameter: Helper to add an enumerated value parameter }
 procedure TBaseCommand.AddEnumParameter(const ShortFlag, LongFlag, Description, AllowedValues: string;
   Required: Boolean = False; const DefaultValue: string = '');
-var
-  FullDescription: string;
 begin
-  FullDescription := Format('%s (allowed: %s)', [Description, AllowedValues]);
-  AddParameter(ShortFlag, LongFlag, FullDescription, Required, ptEnum, DefaultValue, AllowedValues);
+  AddParameter(ShortFlag, LongFlag, Description, Required, ptEnum, DefaultValue, AllowedValues);
 end;
 
-{ AddDateTimeParameter: Helper to add a date/time parameter }
 procedure TBaseCommand.AddDateTimeParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean = False; const DefaultValue: string = '');
 begin
-  AddParameter(ShortFlag, LongFlag, Description + ' (format: YYYY-MM-DD HH:MM)', Required, ptDateTime, DefaultValue);
+  AddParameter(ShortFlag, LongFlag, Description, Required, ptDateTime, DefaultValue);
 end;
 
-{ AddArrayParameter: Helper to add an array parameter }
 procedure TBaseCommand.AddArrayParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean = False; const DefaultValue: string = '');
 begin
-  AddParameter(ShortFlag, LongFlag, Description + ' (comma-separated)', Required, ptArray, DefaultValue);
+  AddParameter(ShortFlag, LongFlag, Description, Required, ptArray, DefaultValue);
 end;
 
-{ AddPasswordParameter: Helper to add a password parameter }
 procedure TBaseCommand.AddPasswordParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean = False);
 begin
   AddParameter(ShortFlag, LongFlag, Description, Required, ptPassword, '');
 end;
 
-{ AddUrlParameter: Helper to add a URL parameter }
 procedure TBaseCommand.AddUrlParameter(const ShortFlag, LongFlag, Description: string;
   Required: Boolean = False; const DefaultValue: string = '');
 begin
-  AddParameter(ShortFlag, LongFlag, Description + ' (must be a valid URL)', Required, ptUrl, DefaultValue);
+  AddParameter(ShortFlag, LongFlag, Description, Required, ptUrl, DefaultValue);
 end;
 
-{ AddSubCommand: Adds a subcommand to this command
-  @param Command The subcommand to add }
 procedure TBaseCommand.AddSubCommand(const Command: ICommand);
 var
   Existing: ICommand;
@@ -420,17 +384,11 @@ begin
   FSubCommands[High(FSubCommands)] := Command;
 end;
 
-{ SetParsedParams: Sets parsed parameter values from application
-  @param Params StringList containing parsed parameter values }
 procedure TBaseCommand.SetParsedParams(const Params: TStringList);
 begin
   FParsedParams := Params;
 end;
 
-{ GetParameterValue: Gets value of a parameter by flag
-  @param Flag The parameter flag to look up (can be short or long form)
-  @param Value Output parameter that receives the value if found
-  @returns True if parameter has value (provided or default), False otherwise }
 function TBaseCommand.GetParameterValue(const Flag: string; out Value: string): Boolean;
 var
   Param: ICommandParameter;
@@ -451,12 +409,6 @@ begin
   end;
 end;
 
-{ ShowHelp: Shows help text for this command
-  Displays:
-  - Command usage
-  - Description
-  - Available subcommands
-  - Parameters with descriptions }
 procedure TBaseCommand.ShowHelp;
 var
   CommandPath: string;
@@ -478,7 +430,7 @@ begin
     CommandPath := Name;
 
   Commands := nil;
-  Renderer := TCLIHelpRenderer.Create('', '', ExtractFileName(ParamStr(0)),
+  Renderer := TCLIHelpRenderer.Create('', '', ProgramName,
     nil, Commands, @WriteHelpLine);
   try
     Renderer.ShowCommand(Description, Parameters, SubCommands, CommandPath);

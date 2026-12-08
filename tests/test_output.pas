@@ -37,11 +37,14 @@ type
     procedure DescriptionsShareOneColumn;
     procedure OversizedCaptionUsesItsOwnLine;
     procedure FalseFlagDefaultIsHidden;
+    procedure HintsShareOneBracket;
+    procedure UsageOmitsWindowsExtension;
     procedure GroupUsageShowsCommandPlaceholder;
     procedure CompleteHelpListsFullPaths;
     procedure ErrorsPointToHelpInsteadOfPrintingIt;
     procedure TyposGetASuggestion;
     procedure UnrelatedWordsGetNoSuggestion;
+    procedure UnknownCommandListsChoices;
     procedure ShortOnlyOptionIsNamedInErrors;
     procedure RootOnlyAppReportsPositionalArgument;
     procedure ShortEqualsFormIsRejected;
@@ -161,7 +164,7 @@ begin
 
   RunTool(['--help']);
   AssertEquals(ColumnOf('Show this help message'),
-    ColumnOf('Output PowerShell completion script'));
+    ColumnOf('Print a PowerShell completion script'));
 end;
 
 procedure TOutputTests.OversizedCaptionUsesItsOwnLine;
@@ -181,6 +184,37 @@ procedure TOutputTests.FalseFlagDefaultIsHidden;
 begin
   RunTool(['repo', 'clone', '--help']);
   AssertHides('default: false');
+end;
+
+procedure TOutputTests.HintsShareOneBracket;
+var
+  Cmd: TSilentCommand;
+begin
+  Cmd := TSilentCommand.Create('log', 'Logging');
+  Cmd.AddEnumParameter('-l', '--level', 'Log level', 'debug|info', False, 'info');
+  Cmd.AddArrayParameter('-t', '--tags', 'Tags', True);
+  Cmd.AddDateTimeParameter('-s', '--since', 'Start');
+  FApp.RegisterCommand(Cmd);
+  RunTool(['log', '--help']);
+  AssertShows('Log level (one of: debug, info; default: info)');
+  AssertShows('Tags (required; comma-separated)');
+  AssertShows('Start (format: YYYY-MM-DD HH:MM)');
+  AssertEquals('The description itself stays as written', 'Log level',
+    Cmd.Parameters[0].Description);
+
+  RunTool(['repo', 'clone', '--help']);
+  AssertShows('Source (required)');
+  AssertHides(')' + ' (');
+end;
+
+procedure TOutputTests.UsageOmitsWindowsExtension;
+begin
+  RunTool(['--help']);
+  AssertShows('Usage: ' + ChangeFileExt(ExtractFileName(ParamStr(0)), '') +
+    ' <command> [options]');
+  {$IFDEF WINDOWS}
+  AssertHides('.exe');
+  {$ENDIF}
 end;
 
 procedure TOutputTests.GroupUsageShowsCommandPlaceholder;
@@ -222,6 +256,19 @@ begin
   AssertHides('Did you mean');
 end;
 
+procedure TOutputTests.UnknownCommandListsChoices;
+begin
+  AssertEquals(1, RunTool(['deploy']));
+  AssertShows('Error: Unknown command "deploy"');
+  AssertShows('Available commands: repo');
+  AssertShows('--help" for usage.');
+  AssertHides('Usage:');
+
+  AssertEquals(1, RunTool(['--quiet']));
+  AssertShows('Error: No command specified');
+  AssertShows('Available commands: repo');
+end;
+
 procedure TOutputTests.ShortOnlyOptionIsNamedInErrors;
 begin
   AssertEquals(1, RunTool(['repo', 'clone', '--url', 'https://x', '-j', 'many']));
@@ -236,6 +283,7 @@ begin
   AssertEquals(1, RunTool(['Ada']));
   AssertShows('Error: Unexpected positional argument "Ada"');
   AssertHides('Commands:');
+  AssertHides('Ada --help');
 end;
 
 procedure TOutputTests.ShortEqualsFormIsRejected;

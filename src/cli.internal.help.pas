@@ -34,6 +34,9 @@ type
     procedure WriteRows(const Rows: THelpRows; const RowIndent: string);
     procedure WriteSection(const Heading: string; const Rows: THelpRows);
     procedure WriteVersion;
+    procedure WriteUsage(const Forms: array of string);
+    procedure WriteParagraph(const Text: string);
+    procedure WriteFooter(const UsagePath: string);
     procedure ShowCompleteCommand(const Command: ICommand;
       const ParentPath: string);
   public
@@ -45,7 +48,6 @@ type
       const Parameters: array of ICommandParameter;
       const SubCommands: array of ICommand; const CommandPath: string);
     procedure ShowComplete;
-    procedure ShowBrief;
   end;
 
 implementation
@@ -103,17 +105,39 @@ begin
   Result := Result + ValuePlaceholder(Param.ParamType);
 end;
 
+procedure AddHint(var Hints: string; const Hint: string);
+begin
+  if Hints <> '' then
+    Hints := Hints + '; ';
+  Hints := Hints + Hint;
+end;
+
+{ Appends what the reader must know to pass a valid value, in one bracket:
+  "Log level (one of: debug, info; default: info)". }
 function ParameterDescription(const Param: ICommandParameter): string;
 var
+  Hints: string;
   IsOffByDefault: Boolean;
 begin
-  Result := Param.Description;
+  Hints := '';
   if Param.Required then
-    Result := Result + ' (required)';
+    AddHint(Hints, 'required');
+  case Param.ParamType of
+    ptEnum:
+      if Param.AllowedValues <> '' then
+        AddHint(Hints, 'one of: ' +
+          StringReplace(Param.AllowedValues, '|', ', ', [rfReplaceAll]));
+    ptDateTime: AddHint(Hints, 'format: YYYY-MM-DD HH:MM');
+    ptArray: AddHint(Hints, 'comma-separated');
+  end;
   IsOffByDefault := (Param.ParamType = ptBoolean) and
     SameText(Param.DefaultValue, 'false');
   if (Param.DefaultValue <> '') and not IsOffByDefault then
-    Result := Result + ' (default: ' + Param.DefaultValue + ')';
+    AddHint(Hints, 'default: ' + Param.DefaultValue);
+
+  Result := Param.Description;
+  if Hints <> '' then
+    Result := Trim(Result + ' (' + Hints + ')');
 end;
 
 function ParameterRows(const Parameters: array of ICommandParameter): THelpRows;
@@ -137,21 +161,19 @@ end;
 function CommandOptionRows: THelpRows;
 begin
   Result := nil;
-  AddRow(Result, '-h, --help', 'Show command help');
-  AddRow(Result, '-v, --version', 'Show application version information');
+  AddRow(Result, '-h, --help', 'Show this help message');
+  AddRow(Result, '-v, --version', 'Show version information');
 end;
 
 function GlobalOptionRows: THelpRows;
 begin
-  Result := nil;
-  AddRow(Result, '-h, --help', 'Show this help message');
-  AddRow(Result, '-v, --version', 'Show version information');
+  Result := CommandOptionRows;
   AddRow(Result, '    --help-complete',
-    'Show complete reference for all commands');
+    'Show the full reference for every command');
   AddRow(Result, '    --completion-file',
-    'Output Bash completion script (redirect to a file)');
+    'Print a Bash completion script');
   AddRow(Result, '    --completion-file-pwsh',
-    'Output PowerShell completion script (redirect to a .ps1 file)');
+    'Print a PowerShell completion script');
 end;
 
 { TCLIHelpRenderer }
@@ -215,58 +237,78 @@ begin
   WriteLine;
 end;
 
+{ Writes "Usage: a" and lines up any alternative forms beneath it. }
+procedure TCLIHelpRenderer.WriteUsage(const Forms: array of string);
+const
+  Prefix = 'Usage: ';
+var
+  i: Integer;
+begin
+  for i := 0 to High(Forms) do
+    if i = 0 then
+      WriteLine(Prefix + Forms[i])
+    else
+      WriteLine(StringOfChar(' ', Length(Prefix)) + Forms[i]);
+  WriteLine;
+end;
+
+procedure TCLIHelpRenderer.WriteParagraph(const Text: string);
+begin
+  if Text = '' then
+    Exit;
+  WriteLine(Text);
+  WriteLine;
+end;
+
+procedure TCLIHelpRenderer.WriteFooter(const UsagePath: string);
+begin
+  WriteLine('Run "' + UsagePath + ' <command> --help" for details about a command.');
+end;
+
 procedure TCLIHelpRenderer.ShowGeneral;
+var
+  CommandForm: string;
 begin
   WriteVersion;
-  WriteHeading('Usage:');
-  if Assigned(FRootCommand) then
-    WriteLine(Indent + FExecutableName + ' [options]');
-  if not Assigned(FRootCommand) or (Length(FCommands) > 0) then
-    WriteLine(Indent + FExecutableName + ' <command> [options]');
-  WriteLine;
+  CommandForm := FExecutableName + ' <command> [options]';
+  if not Assigned(FRootCommand) then
+    WriteUsage([CommandForm])
+  else if Length(FCommands) = 0 then
+    WriteUsage([FExecutableName + ' [options]'])
+  else
+    WriteUsage([FExecutableName + ' [options]', CommandForm]);
 
   if Assigned(FRootCommand) then
   begin
-    if FRootCommand.Description <> '' then
-    begin
-      WriteLine(FRootCommand.Description);
-      WriteLine;
-    end;
+    WriteParagraph(FRootCommand.Description);
     WriteSection('Options:', ParameterRows(FRootCommand.Parameters));
   end;
-
   WriteSection('Commands:', CommandRows(FCommands));
-  WriteSection('Global Options:', GlobalOptionRows);
+  WriteSection('Global options:', GlobalOptionRows);
 
   if Length(FCommands) > 0 then
-    WriteLine('Run "' + FExecutableName +
-      ' <command> --help" for details about a command.');
+    WriteFooter(FExecutableName);
 end;
 
 procedure TCLIHelpRenderer.ShowCommand(const Description: string;
   const Parameters: array of ICommandParameter;
   const SubCommands: array of ICommand; const CommandPath: string);
 var
-  UsagePath: string;
+  CommandPrefix: string;
 begin
-  UsagePath := FExecutableName + ' ' + CommandPath;
+  CommandPrefix := FExecutableName + ' ' + CommandPath;
   if Length(SubCommands) > 0 then
-    UsagePath := UsagePath + ' <command>';
-
-  WriteLine('Usage: ' + UsagePath + ' [options]');
-  WriteLine;
-  if Description <> '' then
-  begin
-    WriteLine(Description);
-    WriteLine;
-  end;
+    WriteUsage([CommandPrefix + ' <command> [options]'])
+  else
+    WriteUsage([CommandPrefix + ' [options]']);
+  WriteParagraph(Description);
 
   WriteSection('Commands:', CommandRows(SubCommands));
   WriteSection('Options:', ParameterRows(Parameters));
-  WriteSection('Built-in options:', CommandOptionRows);
+  WriteSection('Global options:', CommandOptionRows);
 
   if Length(SubCommands) > 0 then
-    WriteLine('Run "' + UsagePath + ' --help" for details about a command.');
+    WriteFooter(CommandPrefix);
 end;
 
 { Lists each command under its full path, such as "repo remote add". }
@@ -278,7 +320,10 @@ var
 begin
   Path := ParentPath + Command.Name;
   WriteLine;
-  WriteLine(Indent + Path + ' - ' + Command.Description);
+  if Command.Description = '' then
+    WriteLine(Indent + Path)
+  else
+    WriteLine(Indent + Path + ' - ' + Command.Description);
   WriteRows(ParameterRows(Command.Parameters), Indent + Indent);
   for SubCommand in Command.SubCommands do
     ShowCompleteCommand(SubCommand, Path + ' ');
@@ -289,37 +334,20 @@ var
   Command: ICommand;
 begin
   WriteVersion;
-  WriteHeading('DESCRIPTION');
   if Assigned(FRootCommand) and (FRootCommand.Description <> '') then
-    WriteLine(Indent + FRootCommand.Description)
+    WriteParagraph(FRootCommand.Description)
   else
-    WriteLine(Indent + 'Complete reference for all commands and options');
-  WriteLine;
+    WriteParagraph('Complete reference for all commands and options.');
 
   if Assigned(FRootCommand) then
-    WriteSection('ROOT OPTIONS', ParameterRows(FRootCommand.Parameters));
-  WriteSection('GLOBAL OPTIONS', GlobalOptionRows);
+    WriteSection('Options:', ParameterRows(FRootCommand.Parameters));
+  WriteSection('Global options:', GlobalOptionRows);
 
   if Length(FCommands) = 0 then
     Exit;
-  WriteHeading('COMMANDS');
+  WriteHeading('Commands:');
   for Command in FCommands do
     ShowCompleteCommand(Command, '');
-end;
-
-procedure TCLIHelpRenderer.ShowBrief;
-begin
-  if Assigned(FRootCommand) then
-  begin
-    WriteLine('Usage: ' + FExecutableName + ' [options]');
-    if Length(FCommands) > 0 then
-      WriteLine('       ' + FExecutableName + ' <command> [options]');
-  end
-  else
-    WriteLine('Usage: ' + FExecutableName + ' <command> [options]');
-  WriteLine;
-  WriteSection('Commands:', CommandRows(FCommands));
-  WriteLine('Use --help for more information.');
 end;
 
 end.

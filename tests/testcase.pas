@@ -844,10 +844,10 @@ begin
     App.RegisterCommand(Cmd);
     AssertEquals('Complete help should succeed', 0,
       App.TestExecuteAndCapture(MakeArgs(['--help-complete']), Output));
-    AssertTrue('Complete help should include its heading',
-      Pos('DESCRIPTION', Output.Text) > 0);
+    AssertTrue('Complete help should include its summary',
+      Pos('Complete reference for all commands and options.', Output.Text) > 0);
     AssertTrue('Complete help should include global options',
-      Pos('GLOBAL OPTIONS', Output.Text) > 0);
+      Pos('Global options:', Output.Text) > 0);
     AssertTrue('Complete help should include registered commands',
       Pos('report - Generate a report', Output.Text) > 0);
     AssertTrue('Complete help should include required options',

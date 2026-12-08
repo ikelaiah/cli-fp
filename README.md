@@ -30,14 +30,14 @@ Usage: SubCommandDemo repo clone [options]
 Clone a repository
 
 Options:
-  -u, --url <url>      Repository URL (must be a valid URL) (required)
+  -u, --url <url>      Repository URL (required)
   -p, --path <path>    Target path
   -b, --branch <text>  Branch to clone (default: main)
   -d, --depth <text>   Clone depth (default: full)
 
-Built-in options:
-  -h, --help     Show command help
-  -v, --version  Show application version information
+Global options:
+  -h, --help     Show this help message
+  -v, --version  Show version information
 ```
 
 Mistakes get a short answer:

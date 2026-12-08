@@ -158,6 +158,7 @@ begin
   if SysUtils.GetEnvironmentVariable('NO_COLOR') <> '' then
     Exit(False);
 {$IFDEF WINDOWS}
+  Mode := 0;
   Handle := GetStdHandle(Stream);
   Result := (Handle <> INVALID_HANDLE_VALUE) and GetConsoleMode(Handle, Mode);
 {$ELSE}
@@ -175,6 +176,7 @@ var
   Handle: THandle;
   Info: TConsoleScreenBufferInfo;
 begin
+  Info := Default(TConsoleScreenBufferInfo);
   Handle := GetStdHandle(STD_OUTPUT_HANDLE);
   if GetConsoleScreenBufferInfo(Handle, Info) then
     FDefaultAttr := Info.wAttributes
@@ -219,6 +221,7 @@ var
 begin
   if not ColorsEnabled then
     Exit;
+  Info := Default(TConsoleScreenBufferInfo);
   Handle := GetStdHandle(STD_OUTPUT_HANDLE);
   GetConsoleScreenBufferInfo(Handle, Info);
   SetConsoleTextAttribute(Handle, (Info.wAttributes and $F0) or Ord(Color));
@@ -243,6 +246,7 @@ var
 begin
   if not ColorsEnabled then
     Exit;
+  Info := Default(TConsoleScreenBufferInfo);
   Handle := GetStdHandle(STD_OUTPUT_HANDLE);
   GetConsoleScreenBufferInfo(Handle, Info);
   SetConsoleTextAttribute(Handle, (Info.wAttributes and $0F) or (Ord(Color) shl 4));
@@ -410,6 +414,7 @@ begin
 
   Flush(Output);
 {$IFDEF WINDOWS}
+  Info := Default(TConsoleScreenBufferInfo);
   Handle := GetStdHandle(STD_ERROR_HANDLE);
   GetConsoleScreenBufferInfo(Handle, Info);
   SetConsoleTextAttribute(Handle, (Info.wAttributes and $F0) or Ord(FgColor));
