@@ -21,6 +21,7 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v1.9.0 | 2026-12-09 | One help layout, clearer hints |
 | v1.8.0 | 2026-12-02 | Ready-made command groups |
 | v1.7.2 | 2026-12-01 | Unicode text on Windows |
 | v1.7.1 | 2026-12-01 | Group options, Windows spinners |

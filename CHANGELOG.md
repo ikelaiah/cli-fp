@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-09
+
+### Changed
+
+- Help screens share one layout: `Usage:` on one line, then `Commands:`,
+  `Options:`, and `Global options:`. `--help-complete` uses the same headings.
+- Option hints share one bracket, such as `(required; default: main)`. Enum
+  choices, date format, and list format come from the type, so
+  `AddEnumParameter`, `AddDateTimeParameter`, `AddArrayParameter`, and
+  `AddUrlParameter` no longer append text to `Description`.
+- Usage lines and hints show the program name without `.exe` on Windows.
+- Unknown or missing commands list the available commands and point to
+  `--help`, like other usage errors, instead of printing a usage summary.
+- Enum errors list choices as `one of: debug, info, warn`.
+
 ## [1.8.0] - 2026-12-02
 
 ### Added
@@ -718,7 +733,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/ikelaiah/cli-fp/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/ikelaiah/cli-fp/compare/v1.7.2...v1.8.0
 [1.7.2]: https://github.com/ikelaiah/cli-fp/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/ikelaiah/cli-fp/compare/v1.7.0...v1.7.1
