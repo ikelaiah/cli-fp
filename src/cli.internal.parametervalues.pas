@@ -177,7 +177,8 @@ begin
     ptEnum:
       begin
         Valid := IsAllowedValue(Param.AllowedValues, Value);
-        Expected := 'one of: ' + Param.AllowedValues;
+        Expected := 'one of: ' +
+          StringReplace(Param.AllowedValues, '|', ', ', [rfReplaceAll]);
       end;
     ptDateTime:
       begin

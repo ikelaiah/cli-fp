@@ -228,6 +228,7 @@ begin
   inherited WriteContent(Copy(Text, Length(Frame) + 1, MaxInt));
 end;
 
+{$push}{$warn 5024 off}  // A spinner has no measurable progress
 procedure TSpinner.Update(const Progress: Integer; const ACaption: string);
 var
   DisplayText: string;
@@ -238,6 +239,7 @@ begin
   RenderText(DisplayText);
   FFrame := (FFrame + 1) mod Length(FFrames);  // Move to next frame
 end;
+{$pop}
 
 { TProgressBar }
 

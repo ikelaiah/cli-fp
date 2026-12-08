@@ -17,6 +17,9 @@ procedure WriteTerminalText(var Stream: System.Text; const Value: string);
 function ClosestMatch(const Text: string;
   const Candidates: array of string): string;
 
+{ The executable's name as people type it; Windows drops the ".exe". }
+function ProgramName: string;
+
 implementation
 
 uses
@@ -71,6 +74,7 @@ begin
     if (Start + Count <= Length(Value)) and
       (Value[Start + Count] >= #$DC00) and (Value[Start + Count] <= #$DFFF) then
       Dec(Count);
+    Written := 0;
     if not WriteConsoleW(Console, @Value[Start], Count, Written, nil) then
       RaiseLastOSError;
     Inc(Start, Count);
@@ -85,6 +89,7 @@ var
   Mode: DWORD;
 begin
   Handle := TTextRec(Stream).Handle;
+  Mode := 0;
   if not IsAscii(Value) and GetConsoleMode(Handle, Mode) then
   begin
     Flush(Stream);  // Keep earlier text first
@@ -143,6 +148,15 @@ begin
       Result := Candidate;
     end;
   end;
+end;
+
+function ProgramName: string;
+begin
+  Result := ExtractFileName(ParamStr(0));
+  {$IFDEF WINDOWS}
+  if SameText(ExtractFileExt(Result), '.exe') then
+    Result := ChangeFileExt(Result, '');
+  {$ENDIF}
 end;
 
 end.

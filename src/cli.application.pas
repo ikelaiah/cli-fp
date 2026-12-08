@@ -69,8 +69,6 @@ type
     { Writes one line to stderr, or to the active test capture. }
     procedure WriteErrorOutput(const Text: string); overload;
     procedure WriteErrorOutput(const Text: string; const Color: TConsoleColor); overload;
-    procedure WriteErrorHelpLine(const Text: string; const Color: TConsoleColor;
-      const UseColor: Boolean);
 
     { Reports a usage problem. }
     procedure WriteError(const Text: string);
@@ -78,6 +76,9 @@ type
     { Suggests the candidate closest to a mistyped word, when there is one. }
     procedure WriteSuggestion(const Typed: string;
       const Candidates: array of string);
+
+    { Lists the names a mistyped command could have been. }
+    procedure WriteAvailable(const Kind: string; const Commands: array of ICommand);
 
     { Points to the help screen that explains the selected command. }
     procedure WriteHelpHint;
@@ -161,9 +162,6 @@ type
     { Gets the list of registered commands
       @returns TCommandList containing all registered commands }
     function GetCommands: TCommandList;
-    
-    { Shows brief help on stderr when errors occur }
-    procedure ShowBriefHelp;
     
     { Gets list of valid parameter flags for current command
       @returns TStringList containing all valid flags }
@@ -265,10 +263,17 @@ uses
   StrUtils, CLI.Internal.ParameterValues, CLI.Internal.Completion,
   CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
 
-{ Constructor: Initializes a new CLI application instance
-  @param AName The name of the application
-  @param AVersion The version string
-  Note: Creates empty command list and parameter storage }
+{ Returns the names of Commands, in order. }
+function CommandNames(const Commands: array of ICommand): TStringArray;
+var
+  i: Integer;
+begin
+  Result := nil;
+  SetLength(Result, Length(Commands));
+  for i := 0 to High(Commands) do
+    Result[i] := Commands[i].Name;
+end;
+
 constructor TCLIApplication.Create(const AName, AVersion: string;
   const ARootCommand: ICommand);
 begin
@@ -358,15 +363,6 @@ begin
   TConsole.WriteErrorLn(Text, Color);
 end;
 
-procedure TCLIApplication.WriteErrorHelpLine(const Text: string;
-  const Color: TConsoleColor; const UseColor: Boolean);
-begin
-  if UseColor then
-    WriteErrorOutput(Text, Color)
-  else
-    WriteErrorOutput(Text);
-end;
-
 procedure TCLIApplication.WriteError(const Text: string);
 begin
   WriteErrorOutput('Error: ' + Text, ccRed);
@@ -382,12 +378,20 @@ begin
     WriteErrorOutput('Did you mean "' + Suggestion + '"?', ccYellow);
 end;
 
+procedure TCLIApplication.WriteAvailable(const Kind: string;
+  const Commands: array of ICommand);
+begin
+  if Length(Commands) > 0 then
+    WriteErrorOutput('Available ' + Kind + ': ' +
+      string.Join(', ', CommandNames(Commands)));
+end;
+
 procedure TCLIApplication.WriteHelpHint;
 var
   HelpCommand: string;
 begin
-  HelpCommand := ExtractFileName(ParamStr(0));
-  if FCurrentCommand <> FRootCommand then
+  HelpCommand := ProgramName;
+  if Assigned(FCurrentCommand) and (FCurrentCommand <> FRootCommand) then
     HelpCommand := HelpCommand + ' ' + CurrentCommandPath;
   WriteErrorOutput('Run "' + HelpCommand + ' --help" for usage.');
 end;
@@ -404,23 +408,10 @@ end;
 function TCLIApplication.CreateHelpRenderer(
   const Writer: TCLIHelpWriter): TCLIHelpRenderer;
 begin
-  Result := TCLIHelpRenderer.Create(FName, FVersion,
-    ExtractFileName(ParamStr(0)), FRootCommand, CommandSnapshot, Writer);
+  Result := TCLIHelpRenderer.Create(FName, FVersion, ProgramName, FRootCommand,
+    CommandSnapshot, Writer);
 end;
 
-{ Returns the names of Commands, in order. }
-function CommandNames(const Commands: array of ICommand): TStringArray;
-var
-  i: Integer;
-begin
-  Result := nil;
-  SetLength(Result, Length(Commands));
-  for i := 0 to High(Commands) do
-    Result[i] := Commands[i].Name;
-end;
-
-{ Destructor: Cleans up application resources
-  Note: Ensures proper cleanup of command list and parameter storage }
 destructor TCLIApplication.Destroy;
 begin
   FCurrentCommand := nil;  // Release current command reference
@@ -430,10 +421,6 @@ begin
   inherited;
 end;
 
-{ RegisterCommand: Adds a new command to the application
-  @param Command The command to register
-  @raises Exception if a command with the same name already exists
-  Note: Command names are case-insensitive for comparison }
 procedure TCLIApplication.RegisterCommand(const Command: ICommand);
 var
   i: Integer;
@@ -551,7 +538,8 @@ begin
     if not Assigned(FRootCommand) then
     begin
       WriteError('No command specified');
-      ShowBriefHelp;
+      WriteAvailable('commands', CommandSnapshot);
+      WriteHelpHint;
       Exit;
     end;
     FCurrentCommand := FRootCommand;
@@ -568,9 +556,9 @@ begin
     begin
       WriteError('Unknown command "' + CmdName + '"');
       WriteSuggestion(CmdName, CommandNames(CommandSnapshot));
+      WriteAvailable('commands', CommandSnapshot);
     end;
-    WriteErrorOutput('');
-    ShowBriefHelp;
+    WriteHelpHint;
     Exit;
   end;
 
@@ -598,8 +586,7 @@ begin
       WriteError('Unknown subcommand "' + SubCmdName + '" for ' +
         CurrentCommandPath);
       WriteSuggestion(SubCmdName, CommandNames(CurrentCmd.SubCommands));
-      WriteErrorOutput('Available subcommands: ' +
-        string.Join(', ', CommandNames(CurrentCmd.SubCommands)));
+      WriteAvailable('subcommands', CurrentCmd.SubCommands);
       WriteHelpHint;
       Exit;
     end;
@@ -742,13 +729,6 @@ begin
   end;
 end;
 
-{ ParseCommandLine: Processes command line arguments into an ordered value list
-  Handles:
-  - Long format (--param=value)
-  - Long format with space (--param value)
-  - Short format (-p value)
-  - Boolean flags (--flag)
-  Note: Updates FParsedParams with parsed values }
 function TCLIApplication.ParseCommandLine: Boolean;
 var
   i: Integer;
@@ -829,10 +809,6 @@ begin
   end;
 end;
 
-{ FindCommand: Searches for a command by name
-  @param Name The command name to find
-  @returns ICommand if found, nil if not found
-  Note: Command names are case-insensitive }
 function TCLIApplication.FindCommand(const Name: string): ICommand;
 var
   i: Integer;
@@ -843,9 +819,6 @@ begin
       Exit(FCommands[i]);
 end;
 
-{ GetValidParameterFlags: Creates list of valid parameter flags
-  @returns TStringList containing all valid parameter flags
-  Note: Includes both command-specific and global flags }
 function TCLIApplication.GetValidParameterFlags: TStringList;
 var
   Param: ICommandParameter;
@@ -894,12 +867,6 @@ begin
   end;
 end;
 
-{ ValidateCommand: Checks if all parameters are valid
-  Verifies:
-  - All parameters are recognized
-  - Required parameters are provided
-  - Parameter values are present when needed
-  @returns True if validation passes, False if any check fails }
 function TCLIApplication.ValidateCommand: Boolean;
 var
   Param: ICommandParameter;
@@ -936,11 +903,6 @@ begin
   end;
 end;
 
-{ GetParameterValue: Retrieves value for a parameter
-  @param Param The parameter to get value for
-  @param Value Output parameter that receives the value
-  @returns True if parameter has value (provided or default), False otherwise
-  Note: Checks both long and short forms of the parameter }
 function TCLIApplication.GetParameterValue(const Param: ICommandParameter; 
   out Value: string): Boolean;
 begin
@@ -948,12 +910,6 @@ begin
   Result := TryGetParameterValue(Param, FParsedParams, Value);
 end;
 
-{ ShowHelp: Displays general application help
-  Shows:
-  - Application name and version
-  - Basic usage
-  - Available commands
-  - Global options }
 procedure TCLIApplication.ShowHelp;
 var
   Renderer: TCLIHelpRenderer;
@@ -966,14 +922,6 @@ begin
   end;
 end;
 
-{ ShowCommandHelp: Displays detailed help for a specific command
-  @param Command The command to show help for
-  Shows:
-  - Command usage
-  - Description
-  - Available subcommands
-  - Command parameters
-  - Parameter defaults }
 procedure TCLIApplication.ShowCommandHelp(const Command: ICommand);
 var
   Renderer: TCLIHelpRenderer;
@@ -987,19 +935,11 @@ begin
   end;
 end;
 
-{ ShowVersion: Displays application version }
 procedure TCLIApplication.ShowVersion;
 begin
   WriteOutput(FName + ' version ' + FVersion);
 end;
 
-{ ShowCompleteHelp: Displays complete help for all commands
-  Shows:
-  - Full application description
-  - Global options
-  - All commands with full details
-  - All subcommands recursively
-  - All parameters with defaults }
 procedure TCLIApplication.ShowCompleteHelp;
 var
   Renderer: TCLIHelpRenderer;
@@ -1012,35 +952,11 @@ begin
   end;
 end;
 
-{ GetCommands: Returns the list of registered commands
-  @returns TCommandList containing all registered commands
-  Note: Returns direct reference to command list }
 function TCLIApplication.GetCommands: TCommandList;
 begin
   Result := FCommands;
 end;
 
-{ ShowBriefHelp: Displays brief help for error cases
-  Shows:
-  - Basic usage
-  - Available commands
-  - Help command reminder }
-procedure TCLIApplication.ShowBriefHelp;
-var
-  Renderer: TCLIHelpRenderer;
-begin
-  Renderer := CreateHelpRenderer(@WriteErrorHelpLine);
-  try
-    Renderer.ShowBrief;
-  finally
-    Renderer.Free;
-  end;
-end;
-
-{ CreateCLIApplication: Factory function to create new CLI application
-  @param Name Application name
-  @param Version Application version string
-  @returns ICLIApplication interface to new application instance }
 function CreateCLIApplication(const Name, Version: string): ICLIApplication;
 begin
   Result := TCLIApplication.Create(Name, Version);
@@ -1052,23 +968,22 @@ begin
   Result := TCLIApplication.Create(Name, Version, RootCommand);
 end;
 
-{ TestValidateCommand: Public wrapper for ValidateCommand for testing }
 function TCLIApplication.TestValidateCommand: Boolean;
 begin
   Result := ValidateCommand;
 end;
 
-{ RegisterFlagValueCompletion: Retained no-op for 1.x source compatibility. }
+{$push}{$warn 5024 off}  // Deprecated no-ops ignore their parameters
 procedure TCLIApplication.RegisterFlagValueCompletion(const CommandPath, FlagName: string; Func: TFlagValueCompletionFunc);
 begin
   // Deprecated no-op retained for 1.x source compatibility.
 end;
 
-{ RegisterPositionalCompletion: Retained no-op for 1.x source compatibility. }
 procedure TCLIApplication.RegisterPositionalCompletion(const CommandPath: string; ArgIndex: Integer; Func: TPositionalCompletionFunc);
 begin
   // Deprecated no-op retained for 1.x source compatibility.
 end;
+{$pop}
 
 function TCLIApplication.DoComplete(const Tokens: TStringArray): TStringList;
 begin
@@ -1096,7 +1011,6 @@ begin
   end;
 end;
 
-{ TestComplete: helper for unit tests. Returns a list of candidates with final directive line }
 function TCLIApplication.TestComplete(const Tokens: TStringArray): TStringList;
 begin
   Result := DoComplete(Tokens);
@@ -1128,7 +1042,6 @@ begin
 end;
 {$ENDIF}
 
-{ OutputBashCompletionScript: Outputs a Bash completion script for the application }
 procedure TCLIApplication.OutputBashCompletionScript;
 var
   Script: TCompletionScript;
@@ -1143,7 +1056,6 @@ begin
       TConsole.WriteLn(Line.Text);
 end;
 
-{ OutputPowerShellCompletionScript: Outputs a PowerShell completion script for the application }
 procedure TCLIApplication.OutputPowerShellCompletionScript;
 var
   Script: TCompletionScript;

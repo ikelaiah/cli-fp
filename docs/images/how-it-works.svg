@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" role="img" aria-labelledby="t d" font-family="system-ui, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="t">How cli-fp runs a command line</title>
-  <desc id="d">Arguments select a command, its options are read and validated, then your Execute method runs. Built-in requests finish early with exit code 0. Usage errors finish with exit code 1.</desc>
+  <desc id="d">Arguments select a command, its options are read and validated, then your Execute method runs. Built-in requests finish early with exit code 0. Usage errors, and exceptions raised by Execute, finish with exit code 1.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker>
   </defs>
@@ -34,5 +34,9 @@
   <path d="M110 204V275H226" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
   <path d="M310 204V246" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
   <path d="M510 204V246" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
-  <text x="630" y="280" text-anchor="start" font-size="13" font-weight="400" fill="#475569">Blue: cli-fp   ·   Purple: your code</text>
+  <rect x="630" y="250" width="140" height="50" rx="9" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="700" y="272" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">Exception</text>
+  <text x="700" y="290" text-anchor="middle" font-size="13" fill="#334155">message → exit 1</text>
+  <path d="M700 204V246" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="930" y="38" text-anchor="end" font-size="13" font-weight="400" fill="#475569">Blue: cli-fp   ·   Purple: your code</text>
 </svg>

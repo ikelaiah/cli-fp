@@ -2,166 +2,40 @@ unit CLI.Errors;
 
 {$mode objfpc}{$H+}{$J-}
 
-{ This unit defines the exception hierarchy for the CLI framework.
-  It provides specific exception types for different error scenarios,
-  allowing for precise error handling and appropriate user feedback.
-  
-  Usage example:
-    raise ECommandNotFoundException.Create('Unknown command: ' + CommandName);
-    raise ERequiredParameterMissingException.CreateFmt('Required parameter "%s" not provided', [ParamName]); }
+{ Exception types for programs built on the framework. The framework itself
+  reports usage errors as text and exit codes; raise these from your own
+  commands when a typed exception reads better than a plain Exception.
+
+  Example:
+    raise EInvalidParameterValueException.CreateFmt(
+      'Port %d is out of range', [Port]);
+
+  Each type inherits Create(Msg) and CreateFmt(Msg, Args) from Exception. }
 
 interface
 
 uses
-  Classes, SysUtils;
+  SysUtils;
 
 type
-  { Base exception class for all CLI framework exceptions
-    @member Create Creates exception with message
-    @member CreateFmt Creates exception with formatted message }
-  ECLIException = class(Exception)
-  public
-    constructor Create(const Msg: string);
-    constructor CreateFmt(const Msg: string; const Args: array of const);
-  end;
+  { Base type for every cli-fp exception. }
+  ECLIException = class(Exception);
 
-  { Raised when a command is not found
-    Examples:
-    - Invalid command name
-    - Missing subcommand
-    - Unknown command alias
-    @member Create Creates exception with message
-    @member CreateFmt Creates exception with formatted message }
-  ECommandNotFoundException = class(ECLIException)
-  public
-    constructor Create(const Msg: string);
-    constructor CreateFmt(const Msg: string; const Args: array of const);
-  end;
+  { A command name or alias does not exist. }
+  ECommandNotFoundException = class(ECLIException);
 
-  { Raised when a parameter is invalid
-    Examples:
-    - Unknown parameter flag
-    - Duplicate parameter
-    - Invalid parameter format
-    @member Create Creates exception with message
-    @member CreateFmt Creates exception with formatted message }
-  EInvalidParameterException = class(ECLIException)
-  public
-    constructor Create(const Msg: string);
-    constructor CreateFmt(const Msg: string; const Args: array of const);
-  end;
+  { A flag is unknown, duplicated, or malformed. }
+  EInvalidParameterException = class(ECLIException);
 
-  { Raised when a required parameter is not provided
-    Examples:
-    - Missing mandatory parameter
-    - Required parameter has no value
-    - Required parameter has no default
-    @member Create Creates exception with message
-    @member CreateFmt Creates exception with formatted message }
-  ERequiredParameterMissingException = class(ECLIException)
-  public
-    constructor Create(const Msg: string);
-    constructor CreateFmt(const Msg: string; const Args: array of const);
-  end;
+  { A required parameter has no value. }
+  ERequiredParameterMissingException = class(ECLIException);
 
-  { Raised when a parameter value is invalid
-    Examples:
-    - Integer parameter contains non-numeric value
-    - Float parameter has invalid format
-    - Value outside allowed range
-    @member Create Creates exception with message
-    @member CreateFmt Creates exception with formatted message }
-  EInvalidParameterValueException = class(ECLIException)
-  public
-    constructor Create(const Msg: string);
-    constructor CreateFmt(const Msg: string; const Args: array of const);
-  end;
+  { A value has the wrong type, format, or range. }
+  EInvalidParameterValueException = class(ECLIException);
 
-  { Raised when command execution fails
-    Examples:
-    - Runtime errors during command execution
-    - Resource access failures
-    - Business logic errors
-    @member Create Creates exception with message
-    @member CreateFmt Creates exception with formatted message }
-  ECommandExecutionException = class(ECLIException)
-  public
-    constructor Create(const Msg: string);
-    constructor CreateFmt(const Msg: string; const Args: array of const);
-  end;
+  { Command execution failed at run time. }
+  ECommandExecutionException = class(ECLIException);
 
 implementation
-
-{ ECLIException }
-
-constructor ECLIException.Create(const Msg: string);
-begin
-  inherited Create(Msg);
-end;
-
-constructor ECLIException.CreateFmt(const Msg: string; const Args: array of const);
-begin
-  inherited CreateFmt(Msg, Args);
-end;
-
-{ ECommandNotFoundException }
-
-constructor ECommandNotFoundException.Create(const Msg: string);
-begin
-  inherited Create(Msg);
-end;
-
-constructor ECommandNotFoundException.CreateFmt(const Msg: string; const Args: array of const);
-begin
-  inherited CreateFmt(Msg, Args);
-end;
-
-{ EInvalidParameterException }
-
-constructor EInvalidParameterException.Create(const Msg: string);
-begin
-  inherited Create(Msg);
-end;
-
-constructor EInvalidParameterException.CreateFmt(const Msg: string; const Args: array of const);
-begin
-  inherited CreateFmt(Msg, Args);
-end;
-
-{ ERequiredParameterMissingException }
-
-constructor ERequiredParameterMissingException.Create(const Msg: string);
-begin
-  inherited Create(Msg);
-end;
-
-constructor ERequiredParameterMissingException.CreateFmt(const Msg: string; const Args: array of const);
-begin
-  inherited CreateFmt(Msg, Args);
-end;
-
-{ EInvalidParameterValueException }
-
-constructor EInvalidParameterValueException.Create(const Msg: string);
-begin
-  inherited Create(Msg);
-end;
-
-constructor EInvalidParameterValueException.CreateFmt(const Msg: string; const Args: array of const);
-begin
-  inherited CreateFmt(Msg, Args);
-end;
-
-{ ECommandExecutionException }
-
-constructor ECommandExecutionException.Create(const Msg: string);
-begin
-  inherited Create(Msg);
-end;
-
-constructor ECommandExecutionException.CreateFmt(const Msg: string; const Args: array of const);
-begin
-  inherited CreateFmt(Msg, Args);
-end;
 
 end.

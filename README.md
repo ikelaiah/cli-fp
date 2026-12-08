@@ -7,7 +7,7 @@
 [![Lazarus](https://img.shields.io/badge/Lazarus-package-60A5FA.svg)](https://github.com/ikelaiah/cli-fp/blob/main/packages/lazarus/cli_fp.lpk)
 ![Supports Windows](https://img.shields.io/badge/support-Windows-F59E0B?logo=Windows)
 ![Supports Linux](https://img.shields.io/badge/support-Linux-F59E0B?logo=Linux)
-[![Version](https://img.shields.io/badge/version-1.8.0-8B5CF6.svg)](https://github.com/ikelaiah/cli-fp/blob/main/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.9.0-8B5CF6.svg)](https://github.com/ikelaiah/cli-fp/blob/main/CHANGELOG.md)
 [![Documentation](https://img.shields.io/badge/Docs-Website-brightgreen.svg)](https://ikelaiah.github.io/cli-fp/)
 [![Tests](https://github.com/ikelaiah/cli-fp/actions/workflows/tests.yml/badge.svg)](https://github.com/ikelaiah/cli-fp/actions/workflows/tests.yml)
 
@@ -30,14 +30,14 @@ Usage: SubCommandDemo repo clone [options]
 Clone a repository
 
 Options:
-  -u, --url <url>      Repository URL (must be a valid URL) (required)
+  -u, --url <url>      Repository URL (required)
   -p, --path <path>    Target path
   -b, --branch <text>  Branch to clone (default: main)
   -d, --depth <text>   Clone depth (default: full)
 
-Built-in options:
-  -h, --help     Show command help
-  -v, --version  Show application version information
+Global options:
+  -h, --help     Show this help message
+  -v, --version  Show version information
 ```
 
 Mistakes get a short answer:
