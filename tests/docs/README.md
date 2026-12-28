@@ -18,3 +18,20 @@ Shell completion syntax/parser contracts remain in `tests/completion-tests`;
 the framework suite covers parser/lookup behaviour directly. DocSprout build and
 rendered-site inspection are separate release checks, not implied by these
 recipe tests.
+
+## Build the release site
+
+From a clean, tagged release checkout with all tags available, use Python 3.13
+and run the same commands as the Pages workflow.
+
+```sh
+python -m pip install "git+https://github.com/ikelaiah/docsprout.git@v1.21.3"
+docsprout check
+docsprout audit --strict
+python tools/build-docs.py
+```
+
+Open `build/docs-site/index.html`. The builder checks the release manifest
+and renders each tag with DocSprout. In v1.5.4, v1.6.0 and v1.6.1, some
+guides link to Markdown files outside the published navigation. The builder
+points those links at the matching GitHub tag in temporary copies only.
