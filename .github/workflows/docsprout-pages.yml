@@ -1,4 +1,4 @@
-# DocSprout v1.1.1 historical Pages workflow.
+# DocSprout v1.21.3 historical Pages workflow.
 # This documented manual caller publishes immutable release-tag documentation.
 name: DocSprout Pages
 
@@ -9,7 +9,7 @@ on:
 
 jobs:
   documentation:
-    uses: ikelaiah/docsprout/.github/workflows/publish-docs.yml@v1.1.1
+    uses: ikelaiah/docsprout/.github/workflows/publish-docs.yml@v1.21.3
     permissions:
       contents: read
       pages: write

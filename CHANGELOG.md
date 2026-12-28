@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-28
+
+### Documentation
+
+- Build the [versioned documentation](https://ikelaiah.github.io/cli-fp/1.9.1/) with DocSprout 1.21.3. The version selector retains all 17 previous releases back to v1.4.0. Command parsing and help output are unchanged.
+
 ## [1.9.0] - 2026-12-09
 
 ### Changed
@@ -733,7 +739,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/ikelaiah/cli-fp/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/ikelaiah/cli-fp/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/ikelaiah/cli-fp/compare/v1.7.2...v1.8.0
 [1.7.2]: https://github.com/ikelaiah/cli-fp/compare/v1.7.1...v1.7.2
