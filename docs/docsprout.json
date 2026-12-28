@@ -7,6 +7,7 @@
     "site_url": "https://ikelaiah.github.io/cli-fp/"
   },
   "theme": {
+    "style_picker": true,
     "preset": "purple",
     "style": "classic"
   },
