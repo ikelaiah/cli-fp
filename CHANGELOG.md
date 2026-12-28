@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-28
+
+### Documentation
+
+- Readers can switch between Classic, Paper, E-ink and Glassmorphic in the documentation header. Classic remains the default.
+
 ## [1.9.1] - 2026-12-28
 
 ### Documentation
@@ -739,7 +745,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.9.2...HEAD
+[1.9.2]: https://github.com/ikelaiah/cli-fp/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/ikelaiah/cli-fp/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/ikelaiah/cli-fp/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/ikelaiah/cli-fp/compare/v1.7.2...v1.8.0
