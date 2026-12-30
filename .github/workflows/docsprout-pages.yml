@@ -20,6 +20,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Check out the published documentation snapshot
+        if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch'
+        run: |
+          tag=$(jq -er '.current as $v | .versions[] | select(.release == $v) | .source_ref' docs/versions.json)
+          git checkout --detach "refs/tags/$tag"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
