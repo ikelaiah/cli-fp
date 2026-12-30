@@ -1,4 +1,4 @@
-"""Build the release site with DocSprout 1.21.3 from a full tagged checkout."""
+"""Build the release site with DocSprout 1.22.0 from a full tagged checkout."""
 
 from pathlib import Path
 import subprocess
