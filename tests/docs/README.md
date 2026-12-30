@@ -25,7 +25,7 @@ From a clean, tagged release checkout with all tags available, use Python 3.13
 and run the same commands as the Pages workflow.
 
 ```sh
-python -m pip install "git+https://github.com/ikelaiah/docsprout.git@v1.21.3"
+python -m pip install "git+https://github.com/ikelaiah/docsprout.git@v1.22.0"
 docsprout check
 docsprout audit --strict
 python tools/build-docs.py
