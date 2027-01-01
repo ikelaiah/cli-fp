@@ -21,6 +21,7 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v1.10.0 | 2027-01-01 | Runtime maintenance and lower memory use for typo suggestions |
 | v1.9.2 | 2026-12-28 | Documentation style picker |
 | v1.9.1 | 2026-12-28 | Versioned documentation on DocSprout 1.21.3 |
 | v1.9.0 | 2026-12-09 | One help layout, clearer hints |

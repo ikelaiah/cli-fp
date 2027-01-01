@@ -25,6 +25,8 @@ type
       const Expected: array of string; const Actual: TCompletionScript);
   published
     procedure Test_RootParameterCompletion;
+    procedure MixedCaseNestedCommandPreservesFlagOrder;
+    procedure BashTreePreservesShortOnlySpacing;
     procedure Test_CandidateCompletionBehaviour;
     procedure Test_DirectiveCompletionBehaviour;
     procedure Test_ApplicationScriptOutputContract;
@@ -60,6 +62,59 @@ begin
   for i := 0 to High(Expected) do
     AssertEquals(Format('%s line %d', [Name, i + 1]), Expected[i],
       Actual[i].Text);
+end;
+
+procedure TCompletionScriptTests.MixedCaseNestedCommandPreservesFlagOrder;
+var
+  App: TCLIApplication;
+  Parent, Child: TCompletionFixtureCommand;
+  Candidates: TStringList;
+begin
+  App := TCLIApplication.Create('tool', '1.0');
+  try
+    Parent := TCompletionFixtureCommand.Create('repo', 'Repositories');
+    Child := TCompletionFixtureCommand.Create('show', 'Show details');
+    Child.AddStringParameter('-n', '', 'Short only');
+    Child.AddStringParameter('-o', '--output', 'Output file');
+    Parent.AddSubCommand(Child);
+    App.RegisterCommand(Parent);
+
+    Candidates := App.TestComplete(MakeArgs(['REPO', 'Show', '']));
+    try
+      AssertEquals('-n,--output,-o,--help,-h,--version,-v,:0',
+        Candidates.CommaText);
+    finally
+      Candidates.Free;
+    end;
+    AssertEquals(0, App.TestExecute(MakeArgs(['REPO', 'Show', '-n', 'Ada'])));
+  finally
+    App.Free;
+  end;
+end;
+
+procedure TCompletionScriptTests.BashTreePreservesShortOnlySpacing;
+var
+  Root, Child: TCompletionFixtureCommand;
+  App: TCLIApplication;
+  Script: TCompletionScript;
+begin
+  Root := TCompletionFixtureCommand.Create('', 'Default');
+  App := TCLIApplication.Create('tool', '1.0', Root);
+  try
+    Root.AddStringParameter('-n', '', 'Name');
+    Child := TCompletionFixtureCommand.Create('show', 'Show details');
+    Child.AddFlag('', '--quiet', 'Quiet');
+    Child.AddStringParameter('-o', '', 'Output');
+    App.RegisterCommand(Child);
+    Script := RenderBashCompletionScript('tool', [Child], Root,
+      'tool', '/bin/tool', False);
+    AssertEquals('tree[''__root__|params'']='' -n --help --help-complete ' +
+      '--version --completion-file --completion-file-pwsh -h -v''', Script[3].Text);
+    AssertEquals('tree[''show|params'']=''--quiet  -o --help -h --version -v''',
+      Script[5].Text);
+  finally
+    App.Free;
+  end;
 end;
 
 procedure TCompletionScriptTests.Test_RootParameterCompletion;

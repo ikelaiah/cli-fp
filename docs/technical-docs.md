@@ -24,6 +24,7 @@ For people changing cli-fp itself. To build a CLI, start with
 | `CLI.Internal.Help` | Every help screen |
 | `CLI.Internal.Parser` | Option boundaries, version detection and ordered option parsing |
 | `CLI.Internal.ParameterValues` | Value lookup, value validation, password redaction |
+| `CLI.Internal.Commands` | Command lookup, ordered names and option flags shared by dispatch and completion |
 | `CLI.Internal.Completion` | Completion candidates |
 | `CLI.Internal.CompletionScripts` | Bash and PowerShell script text |
 | `CLI.Internal.Text` | Text sanitising and typo suggestions |
@@ -158,6 +159,7 @@ compatibility and removed in v2.0.0.
 | `tests/test_internal_parser.pas` | Direct parser checks for token boundaries, occurrence order, syntax errors and redaction |
 | `tests/test_help.pas` | Help requests and examples |
 | `tests/test_terminal.pas` | Console colours, sanitising and progress |
+| `tests/test_suggestions.pas` | Typo thresholds, transpositions and tie order |
 | `tests/test_output.pas` | Help layout and error messages |
 | `tests/test_completion_scripts.pas` | Candidates and rendered scripts |
 | `tests/test_release_161.pas` | Version flags and alias ordering |

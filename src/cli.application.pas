@@ -56,7 +56,8 @@ type
     FDebugMode: Boolean;        // Debug output flag
     FArguments: TStringArray;   // Current arguments, excluding the executable
     {$IFDEF CLI_FP_TESTING}
-    FOutputCapture: TStrings;   // Exists only in framework test builds
+    FOutputCapture: TStrings;
+    function CaptureOutput(const Text: string): Boolean;
     {$ENDIF}
 
     { Writes help output to the console, or to the active test capture. }
@@ -78,7 +79,7 @@ type
       const Candidates: array of string);
 
     { Lists the names a mistyped command could have been. }
-    procedure WriteAvailable(const Kind: string; const Commands: array of ICommand);
+    procedure WriteAvailable(const Kind: string; const Names: array of string);
 
     { Points to the help screen that explains the selected command. }
     procedure WriteHelpHint;
@@ -146,12 +147,6 @@ type
       @returns True if validation passes, False otherwise }
     function ValidateCommand: Boolean;
     
-    { Gets parameter value for a command parameter
-      @param Param The parameter to get value for
-      @param Value Output parameter that receives the value
-      @returns True if parameter has value, False otherwise }
-    function GetParameterValue(const Param: ICommandParameter; out Value: string): Boolean;
-
     { Shows complete help for all commands. }
     procedure ShowCompleteHelp;
     
@@ -163,12 +158,6 @@ type
       @returns TStringList containing all valid flags }
     function GetValidParameterFlags: TStringList;
     
-    { Outputs a Bash completion script for the application }
-    procedure OutputBashCompletionScript;
-    
-    { Outputs a PowerShell completion script for the application }
-    procedure OutputPowerShellCompletionScript;
-
     { Hidden completion entrypoint handler (invoked when first arg is '__complete') }
     procedure HandleCompletion;
 
@@ -257,18 +246,7 @@ implementation
 
 uses
   StrUtils, CLI.Internal.Parser, CLI.Internal.ParameterValues, CLI.Internal.Completion,
-  CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
-
-{ Returns the names of Commands, in order. }
-function CommandNames(const Commands: array of ICommand): TStringArray;
-var
-  i: Integer;
-begin
-  Result := nil;
-  SetLength(Result, Length(Commands));
-  for i := 0 to High(Commands) do
-    Result[i] := Commands[i].Name;
-end;
+  CLI.Internal.Commands, CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
 
 constructor TCLIApplication.Create(const AName, AVersion: string;
   const ARootCommand: ICommand);
@@ -290,29 +268,32 @@ begin
   SetLength(FArguments, 0);
 end;
 
+{$IFDEF CLI_FP_TESTING}
+function TCLIApplication.CaptureOutput(const Text: string): Boolean;
+begin
+  Result := Assigned(FOutputCapture);
+  if Result then
+    FOutputCapture.Add(SanitizeTerminalText(Text));
+end;
+{$ENDIF}
+
 procedure TCLIApplication.WriteOutput(const Text: string);
 begin
   {$IFDEF CLI_FP_TESTING}
-  if Assigned(FOutputCapture) then
-  begin
-    FOutputCapture.Add(SanitizeTerminalText(Text));
+  if CaptureOutput(Text) then
     Exit;
-  end;
   {$ENDIF}
-  TConsole.WriteLn(SanitizeTerminalText(Text));
+  TConsole.WriteLn(Text);
 end;
 
 procedure TCLIApplication.WriteOutput(const Text: string;
   const Color: TConsoleColor);
 begin
   {$IFDEF CLI_FP_TESTING}
-  if Assigned(FOutputCapture) then
-  begin
-    FOutputCapture.Add(SanitizeTerminalText(Text));
+  if CaptureOutput(Text) then
     Exit;
-  end;
   {$ENDIF}
-  TConsole.WriteLn(SanitizeTerminalText(Text), Color);
+  TConsole.WriteLn(Text, Color);
 end;
 
 procedure TCLIApplication.WriteHelpLine(const Text: string;
@@ -337,11 +318,8 @@ end;
 procedure TCLIApplication.WriteErrorOutput(const Text: string);
 begin
   {$IFDEF CLI_FP_TESTING}
-  if Assigned(FOutputCapture) then
-  begin
-    FOutputCapture.Add(SanitizeTerminalText(Text));
+  if CaptureOutput(Text) then
     Exit;
-  end;
   {$ENDIF}
   TConsole.WriteErrorLn(Text);
 end;
@@ -350,11 +328,8 @@ procedure TCLIApplication.WriteErrorOutput(const Text: string;
   const Color: TConsoleColor);
 begin
   {$IFDEF CLI_FP_TESTING}
-  if Assigned(FOutputCapture) then
-  begin
-    FOutputCapture.Add(SanitizeTerminalText(Text));
+  if CaptureOutput(Text) then
     Exit;
-  end;
   {$ENDIF}
   TConsole.WriteErrorLn(Text, Color);
 end;
@@ -375,11 +350,10 @@ begin
 end;
 
 procedure TCLIApplication.WriteAvailable(const Kind: string;
-  const Commands: array of ICommand);
+  const Names: array of string);
 begin
-  if Length(Commands) > 0 then
-    WriteErrorOutput('Available ' + Kind + ': ' +
-      string.Join(', ', CommandNames(Commands)));
+  if Length(Names) > 0 then
+    WriteErrorOutput('Available ' + Kind + ': ' + string.Join(', ', Names));
 end;
 
 procedure TCLIApplication.WriteHelpHint;
@@ -462,6 +436,18 @@ end;
 
 { Handles completion, help, version, and shell-script requests. }
 function TCLIApplication.HandleGlobalRequest: Boolean;
+
+  procedure WriteScript(const Script: TCompletionScript);
+  var
+    Line: TCompletionScriptLine;
+  begin
+    for Line in Script do
+      if Line.CaptureThroughApplication then
+        WriteOutput(Line.Text)
+      else
+        TConsole.WriteLn(Line.Text);
+  end;
+
 begin
   Result := True;
 
@@ -503,7 +489,8 @@ begin
       TConsole.WriteErrorLn('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');
       TConsole.WriteErrorLn('');
     end;
-    OutputBashCompletionScript;
+    WriteScript(RenderBashCompletionScript(FName, CommandSnapshot, FRootCommand,
+      ExtractFileName(ParamStr(0)), ParamStr(0), FDebugMode));
     Exit;
   end;
 
@@ -513,7 +500,8 @@ begin
     TConsole.WriteLn('# Then in PowerShell:');
     TConsole.WriteLn('#   . ./myapp-completion.ps1');
     TConsole.WriteLn('# To make it permanent, add the above line to your $PROFILE');
-    OutputPowerShellCompletionScript;
+    WriteScript(RenderPowerShellCompletionScript(ExtractFileName(ParamStr(0)),
+      ParamStr(0)));
     Exit;
   end;
 
@@ -523,7 +511,9 @@ end;
 function TCLIApplication.SelectCurrentCommand: Boolean;
 var
   CmdName, SubCmdName: string;
-  CurrentCmd, SubCmd, Cmd: ICommand;
+  SubCmd: ICommand;
+  Children: specialize TArray<ICommand>;
+  Names: specialize TArray<string>;
   i: Integer;
 begin
   Result := False;
@@ -534,7 +524,7 @@ begin
     if not Assigned(FRootCommand) then
     begin
       WriteError('No command specified');
-      WriteAvailable('commands', CommandSnapshot);
+      WriteAvailable('commands', CommandNames(CommandSnapshot));
       WriteHelpHint;
       Exit;
     end;
@@ -543,51 +533,45 @@ begin
     Exit(True);
   end;
 
-  CurrentCmd := FindCommand(CmdName);
-  if not Assigned(CurrentCmd) then
+  FCurrentCommand := FindCommand(CmdName);
+  if not Assigned(FCurrentCommand) then
   begin
     if FCommands.Count = 0 then
       WriteError('Unexpected positional argument "' + CmdName + '"')
     else
     begin
       WriteError('Unknown command "' + CmdName + '"');
-      WriteSuggestion(CmdName, CommandNames(CommandSnapshot));
-      WriteAvailable('commands', CommandSnapshot);
+      Names := CommandNames(CommandSnapshot);
+      WriteSuggestion(CmdName, Names);
+      WriteAvailable('commands', Names);
     end;
     WriteHelpHint;
     Exit;
   end;
 
-  FCurrentCommand := CurrentCmd;
   i := 2;
   while (i <= ArgumentCount) and not StartsStr('-', ArgumentAt(i)) do
   begin
     SubCmdName := ArgumentAt(i);
-    if Length(CurrentCmd.SubCommands) = 0 then
+    Children := FCurrentCommand.SubCommands;
+    if Length(Children) = 0 then
     begin
       WriteError('Unexpected positional argument "' + SubCmdName + '"');
       WriteHelpHint;
       Exit;
     end;
-    SubCmd := nil;
-    for Cmd in CurrentCmd.SubCommands do
-      if SameText(Cmd.Name, SubCmdName) then
-      begin
-        SubCmd := Cmd;
-        Break;
-      end;
-
+    SubCmd := FindCommandByName(Children, SubCmdName);
     if not Assigned(SubCmd) then
     begin
       WriteError('Unknown subcommand "' + SubCmdName + '" for ' +
         CurrentCommandPath);
-      WriteSuggestion(SubCmdName, CommandNames(CurrentCmd.SubCommands));
-      WriteAvailable('subcommands', CurrentCmd.SubCommands);
+      Names := CommandNames(Children);
+      WriteSuggestion(SubCmdName, Names);
+      WriteAvailable('subcommands', Names);
       WriteHelpHint;
       Exit;
     end;
 
-    CurrentCmd := SubCmd;
     FCurrentCommand := SubCmd;
     Inc(FParamStartIndex);
     Inc(i);
@@ -722,26 +706,10 @@ begin
 end;
 
 function TCLIApplication.GetValidParameterFlags: TStringList;
-var
-  Param: ICommandParameter;
 begin
   Result := TStringList.Create;
   Result.CaseSensitive := False;
-  
-  // Add command-specific parameter flags
-  for Param in FCurrentCommand.Parameters do
-  begin
-    if Param.LongFlag <> '' then
-      Result.Add(Param.LongFlag);
-    if Param.ShortFlag <> '' then
-      Result.Add(Param.ShortFlag);
-  end;
-  
-  // Add global flags
-  Result.Add('--help');
-  Result.Add('-h');
-  Result.Add('--version');
-  Result.Add('-v');
+  AddOptionFlags(Result, FCurrentCommand, CommandFlags);
 end;
 
 function TCLIApplication.OptionsAreKnown: Boolean;
@@ -751,6 +719,8 @@ var
   Flag: string;
 begin
   Result := True;
+  if FParsedParams.Count = 0 then
+    Exit;
   ValidFlags := GetValidParameterFlags;
   try
     for i := 0 to FParsedParams.Count - 1 do
@@ -782,8 +752,7 @@ begin
 
   for Param in FCurrentCommand.Parameters do
   begin
-    // Check both long and short flags
-    HasValue := GetParameterValue(Param, Value);
+    HasValue := TryGetParameterValue(Param, FParsedParams, Value);
 
     if Param.Required and not HasValue then
     begin
@@ -803,13 +772,6 @@ begin
       Exit(False);
     end;
   end;
-end;
-
-function TCLIApplication.GetParameterValue(const Param: ICommandParameter; 
-  out Value: string): Boolean;
-begin
-  Value := '';
-  Result := TryGetParameterValue(Param, FParsedParams, Value);
 end;
 
 procedure TCLIApplication.ShowHelp;
@@ -944,31 +906,4 @@ begin
 end;
 {$ENDIF}
 
-procedure TCLIApplication.OutputBashCompletionScript;
-var
-  Script: TCompletionScript;
-  Line: TCompletionScriptLine;
-begin
-  Script := RenderBashCompletionScript(FName, CommandSnapshot, FRootCommand,
-    ExtractFileName(ParamStr(0)), ParamStr(0), FDebugMode);
-  for Line in Script do
-    if Line.CaptureThroughApplication then
-      WriteOutput(Line.Text)
-    else
-      TConsole.WriteLn(Line.Text);
-end;
-
-procedure TCLIApplication.OutputPowerShellCompletionScript;
-var
-  Script: TCompletionScript;
-  Line: TCompletionScriptLine;
-begin
-  Script := RenderPowerShellCompletionScript(ExtractFileName(ParamStr(0)),
-    ParamStr(0));
-  for Line in Script do
-    if Line.CaptureThroughApplication then
-      WriteOutput(Line.Text)
-    else
-      TConsole.WriteLn(Line.Text);
-end;
 end.

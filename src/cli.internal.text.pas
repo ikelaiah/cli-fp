@@ -106,26 +106,33 @@ end;
   each count as one (optimal string alignment distance). }
 function EditDistance(const A, B: string): Integer;
 var
-  Cost: array of array of Integer;
-  i, j: Integer;
+  Cost: array[0..2] of array of Integer;
+  i, j, Current, Previous, Older: Integer;
 begin
-  Cost := nil;
-  SetLength(Cost, Length(A) + 1, Length(B) + 1);
-  for i := 0 to Length(A) do
-    Cost[i][0] := i;
+  // Keep the shorter string across the columns. A swap needs two rows back.
+  if Length(A) < Length(B) then
+    Exit(EditDistance(B, A));
+  for i := 0 to 2 do
+    SetLength(Cost[i], Length(B) + 1);
   for j := 0 to Length(B) do
     Cost[0][j] := j;
 
   for i := 1 to Length(A) do
+  begin
+    Current := i mod 3;
+    Previous := (i - 1) mod 3;
+    Older := (i + 1) mod 3;
+    Cost[Current][0] := i;
     for j := 1 to Length(B) do
     begin
-      Cost[i][j] := Min(
-        Min(Cost[i - 1][j] + 1, Cost[i][j - 1] + 1),
-        Cost[i - 1][j - 1] + Ord(A[i] <> B[j]));
+      Cost[Current][j] := Min(
+        Min(Cost[Previous][j] + 1, Cost[Current][j - 1] + 1),
+        Cost[Previous][j - 1] + Ord(A[i] <> B[j]));
       if (i > 1) and (j > 1) and (A[i] = B[j - 1]) and (A[i - 1] = B[j]) then
-        Cost[i][j] := Min(Cost[i][j], Cost[i - 2][j - 2] + 1);
+        Cost[Current][j] := Min(Cost[Current][j], Cost[Older][j - 2] + 1);
     end;
-  Result := Cost[Length(A)][Length(B)];
+  end;
+  Result := Cost[Length(A) mod 3][Length(B)];
 end;
 
 function ClosestMatch(const Text: string;
@@ -133,15 +140,22 @@ function ClosestMatch(const Text: string;
 const
   MaxTypos = 2;
 var
-  Candidate: string;
+  Candidate, Query, Name: string;
   Distance, BestDistance: Integer;
 begin
   Result := '';
   // Short words get a tighter limit, or every short name would look similar.
   BestDistance := Min(MaxTypos, Length(Text) div 3) + 1;
+  Query := LowerCase(Text);
   for Candidate in Candidates do
   begin
-    Distance := EditDistance(LowerCase(Text), LowerCase(Candidate));
+    Name := LowerCase(Candidate);
+    // Every extra byte costs an edit. A tie keeps the earlier candidate.
+    if Abs(Length(Query) - Length(Name)) >= BestDistance then
+      Continue;
+    if Query = Name then
+      Exit(Candidate);
+    Distance := EditDistance(Query, Name);
     if Distance < BestDistance then
     begin
       BestDistance := Distance;

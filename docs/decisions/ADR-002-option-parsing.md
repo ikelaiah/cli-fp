@@ -1,6 +1,6 @@
 # ADR-002 — Share option parsing between version detection and dispatch
 
-**Status** Proposed
+**Status** Accepted in [PR #61](https://github.com/ikelaiah/cli-fp/pull/61)
 
 ## Context
 
