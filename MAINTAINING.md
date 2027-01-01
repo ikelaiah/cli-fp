@@ -1,0 +1,46 @@
+# Maintaining cli-fp
+
+Start with the [unit map](docs/technical-docs.md#architecture) to find the
+owner of a behaviour. For changes to argument handling, trace the
+[execution flow](docs/technical-docs.md#execution-flow) before editing the
+parser. The [contribution guide](CONTRIBUTING.md#testing) lists the test commands.
+
+## Keep changes small
+
+- **Bug fix.** Reproduce the failure in the closest existing suite. Check
+  that the test fails for the expected reason before applying the fix.
+- **Refactor.** Pin down current behaviour first. Keep mechanical moves
+  separate from changes to parsing, output or exit codes so a reviewer can
+  tell which change affected users.
+- **Feature.** Show a real caller in an example, test success and failure,
+  and update the relevant guide. Check whether help, completion and generated
+  programs need the same change.
+- **Public API.** Keep 1.x callers compiling, including programs that
+  implement interfaces directly. Reserve breaking changes for a major
+  release and document how to migrate.
+
+## Choose where the code belongs
+
+Keep application setup and dispatch in `TCLIApplication`. Extract a helper
+when you can name the rule it owns and test it independently. For example,
+a change to how an option consumes its value belongs in `ReadOption` because
+version detection and parsing both use it. Test both paths.
+
+Prefer existing units and the Free Pascal libraries. Explain the concrete
+need and platform cost of a new dependency. When adding an internal unit,
+check the [Lazarus package](packages/lazarus/cli_fp.lpk) and keep the unit
+out of the generated public package interface. Record lasting design
+decisions and their trade-offs in [an ADR](docs/decisions/README.md).
+
+## Review before merging
+
+1. Identify who owns each new mutable value, when it resets and who frees
+   it. For execution state, exercise two calls on the same application,
+   including a failure followed by success.
+2. For user-visible output, check stdout, stderr and the exit code. Use a
+   dummy password to verify that debug output and diagnostics redact it.
+3. Run the [affected suites](docs/technical-docs.md#tests). Check the
+   [Linux and Windows jobs](.github/workflows/tests.yml) for platform
+   differences and report any checks you could not run.
+4. Update the [changelog](CHANGELOG.md) for user-facing changes. Keep the
+   execution guide in sync when moving a responsibility between units.
