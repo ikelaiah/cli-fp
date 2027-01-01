@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking for v2.0.0-alpha.2** — The runtime and generator reserve `-h`
+  and `--help` at every command level. Case variants such as `-H` now request
+  help. Rename conflicting options before upgrading.
+- Framework output and diagnostics use separate writers for each invocation.
+  The Linux framework suite now fails on memory leaks.
+
+### Removed
+
+- Deprecated completion registration methods, callback types and registry
+  records. Built-in shell completion continues to use command metadata.
+- Test-only methods and the `CLI_FP_TESTING` build switch. See the
+  [migration guide](docs/commands.md#migrating-from-1x).
+
+### Fixed
+
+- PowerShell completion scripts now print their usage header once.
+
 ## [2.0.0-alpha.1] - 2027-01-01
 
 ### Changed

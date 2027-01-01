@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR-003](ADR-003-execution-context.md) supersedes the output
+routing described below. In v2 alpha.2 the renderer returns plain strings
+and the invocation selects the output stream.
 
 ## Date
 

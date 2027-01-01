@@ -8,7 +8,7 @@ interface
 
 uses
   {$IFDEF WINDOWS}Windows, {$ENDIF}Classes, SysUtils, fpcunit, testregistry,
-  CLI.Application, CLI.Command, CLI.Interfaces, CLI.Progress,
+  CLI.Application, Test_Support, CLI.Command, CLI.Interfaces, CLI.Progress,
   CLI.Console;
 
 type
@@ -20,11 +20,12 @@ type
 
   TOutputTests = class(TTestCase)
   private
-    FApp: TCLIApplication;
-    FOutput: TStringList;
+    FApp: TTestApplication;
+    FOutput, FErrors: TStringList;
     function RunTool(const Args: array of string): Integer;
     { Adds "repo remote add" and returns the last command. }
     function AddRemoteGroup: TSilentCommand;
+    function Messages: string;
     procedure AssertShows(const Expected: string);
     procedure AssertHides(const Unexpected: string);
     { Returns the column at which Text starts on the line containing it. }
@@ -84,7 +85,8 @@ var
   Repo, Clone: TSilentCommand;
 begin
   FOutput := TStringList.Create;
-  FApp := TCLIApplication.Create('Tool', '1.0.0');
+  FErrors := TStringList.Create;
+  FApp := TTestApplication.Create('Tool', '1.0.0');
   Repo := TSilentCommand.Create('repo', 'Repository commands');
   Clone := TSilentCommand.Create('clone', 'Clone a repository');
   Clone.AddUrlParameter('-u', '--url', 'Source', True);
@@ -99,19 +101,18 @@ procedure TOutputTests.TearDown;
 begin
   FApp.Free;
   FOutput.Free;
+  FErrors.Free;
 end;
 
 function TOutputTests.RunTool(const Args: array of string): Integer;
-var
-  Values: TStringArray;
-  i: Integer;
 begin
-  Values := nil;
-  SetLength(Values, Length(Args));
-  for i := 0 to High(Args) do
-    Values[i] := Args[i];
   FOutput.Clear;
-  Result := FApp.TestExecuteAndCapture(Values, FOutput);
+  FErrors.Clear;
+  Result := FApp.RunCaptured(Args, FOutput, FErrors);
+  if Result = 0 then
+    AssertEquals('Unexpected stderr', '', FErrors.Text)
+  else if not FApp.DebugMode then
+    AssertEquals('Unexpected stdout', '', FOutput.Text);
 end;
 
 function TOutputTests.AddRemoteGroup: TSilentCommand;
@@ -124,16 +125,21 @@ begin
   (FApp.Commands[0] as TSilentCommand).AddSubCommand(Remote);
 end;
 
+function TOutputTests.Messages: string;
+begin
+  Result := FOutput.Text + FErrors.Text;
+end;
+
 procedure TOutputTests.AssertShows(const Expected: string);
 begin
-  AssertTrue('Expected "' + Expected + '" in:' + LineEnding + FOutput.Text,
-    Pos(Expected, FOutput.Text) > 0);
+  AssertTrue('Expected "' + Expected + '" in:' + LineEnding + Messages,
+    Pos(Expected, Messages) > 0);
 end;
 
 procedure TOutputTests.AssertHides(const Unexpected: string);
 begin
   AssertEquals('Did not expect "' + Unexpected + '" in:' + LineEnding +
-    FOutput.Text, 0, Pos(Unexpected, FOutput.Text));
+    Messages, 0, Pos(Unexpected, Messages));
 end;
 
 function TOutputTests.ColumnOf(const Text: string): Integer;
@@ -293,7 +299,7 @@ end;
 procedure TOutputTests.RootOnlyAppReportsPositionalArgument;
 begin
   FApp.Free;
-  FApp := TCLIApplication.Create('Tool', '1.0.0',
+  FApp := TTestApplication.Create('Tool', '1.0.0',
     TSilentCommand.Create('', 'Default action'));
   AssertEquals(1, RunTool(['Ada']));
   AssertShows('Error: Unexpected positional argument "Ada"');
@@ -324,6 +330,8 @@ begin
   FApp.RegisterCommand(Cmd);
   FApp.DebugMode := True;
   AssertEquals(1, RunTool(['login', '-p=hunter2']));
+  AssertTrue(Pos('-p=[REDACTED]', FOutput.Text) > 0);
+  AssertTrue(Pos('Short option "-p"', FErrors.Text) > 0);
   AssertHides('hunter2');
 end;
 

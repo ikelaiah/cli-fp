@@ -12,14 +12,7 @@ uses
   CLI.Interfaces;
 
 type
-  TCompletionScriptLine = record
-    Text: string;
-    { Retains the historical TCLIApplication.WriteOutput routing used by
-      framework-test capture; unmarked lines go directly to TConsole. }
-    CaptureThroughApplication: Boolean;
-  end;
-
-  TCompletionScript = array of TCompletionScriptLine;
+  TCompletionScript = array of string;
 
 function RenderBashCompletionScript(const ApplicationName: string;
   const Commands: array of ICommand; const RootCommand: ICommand;
@@ -34,15 +27,10 @@ implementation
 uses
   SysUtils, CLI.Internal.Commands;
 
-procedure AddLine(var Script: TCompletionScript; const Text: string;
-  const CaptureThroughApplication: Boolean = False);
-var
-  Count: Integer;
+procedure AddLine(var Script: TCompletionScript; const Text: string);
 begin
-  Count := Length(Script);
-  SetLength(Script, Count + 1);
-  Script[Count].Text := Text;
-  Script[Count].CaptureThroughApplication := CaptureThroughApplication;
+  SetLength(Script, Length(Script) + 1);
+  Script[High(Script)] := Text;
 end;
 
 function QuoteForBash(const Value: string): string;
@@ -136,10 +124,10 @@ begin
     AddBashTree(Result, Cmd, Cmd.Name);
 
   AddLine(Result, '');
-  AddLine(Result, BashFunc + '()', True);
+  AddLine(Result, BashFunc + '()');
   AddLine(Result, '{');
   AddLine(Result, '  local cur words cword args out dir candidates');
-  AddLine(Result, '  executable=' + QuoteForBash(ExecutablePath), True);
+  AddLine(Result, '  executable=' + QuoteForBash(ExecutablePath));
   if DebugMode then
   begin
     AddLine(Result, '  # DEBUG: Print function call and COMP_WORDS');
@@ -158,7 +146,7 @@ begin
   AddLine(Result, '  else');
   AddLine(Result, '    args+=("${words[cword]}")');
   AddLine(Result, '  fi');
-  AddLine(Result, '  out=$("$executable" __complete "${args[@]}")', True);
+  AddLine(Result, '  out=$("$executable" __complete "${args[@]}")');
   AddLine(Result, '  # Last line is directive in form :<number>');
   AddLine(Result, '  dir="$(printf "%s\n" "$out" | tail -n1)"');
   AddLine(Result, '  if [[ $dir =~ ^:([0-9]+)$ ]]; then');
@@ -192,10 +180,10 @@ function RenderPowerShellCompletionScript(const ExecutableName,
 begin
   Result := nil;
   AddLine(Result, '# Usage: ./' + ExecutableName +
-    ' --completion-file-pwsh > myapp-completion.ps1', True);
-  AddLine(Result, '# Then in PowerShell:', True);
-  AddLine(Result, '#   . ./myapp-completion.ps1', True);
-  AddLine(Result, '# To make it permanent, add the above line to your $PROFILE', True);
+    ' --completion-file-pwsh > myapp-completion.ps1');
+  AddLine(Result, '# Then in PowerShell:');
+  AddLine(Result, '#   . ./myapp-completion.ps1');
+  AddLine(Result, '# To make it permanent, add the above line to your $PROFILE');
   AddLine(Result, '# PowerShell argument completer for ' + ExecutableName);
   AddLine(Result, '');
   AddLine(Result, '$scriptBlock = {');
@@ -204,8 +192,8 @@ begin
   AddLine(Result, '  $words = $line -split " +" | Where-Object { $_ -ne '''' }');
   AddLine(Result, '  $argsList = @($words | Select-Object -Skip 1)');
   AddLine(Result, '  if ($line.EndsWith(" ")) { $argsList += "" }');
-  AddLine(Result, '$cliFpExecutable = ' + QuoteForPowerShell(ExecutablePath), True);
-  AddLine(Result, '  $out = & $cliFpExecutable __complete @argsList 2>$null', True);
+  AddLine(Result, '$cliFpExecutable = ' + QuoteForPowerShell(ExecutablePath));
+  AddLine(Result, '  $out = & $cliFpExecutable __complete @argsList 2>$null');
   AddLine(Result, '  if (-not $out) { return @() }');
   AddLine(Result, '  # Extract directive and candidates');
   AddLine(Result, '  $directive = 0');

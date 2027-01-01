@@ -155,7 +155,8 @@ explicit `true`/`false`, including `--verbose=false`. Bare presence means
 `true` for both. `AddFlag` is optional with default `'false'` unless overridden;
 `AddBooleanParameter` requires you to supply requiredness and default arguments.
 Option lookup is case-insensitive; the last occurrence wins across short and
-long aliases. `-v`/`--version` are reserved at every scope; use `-d` for verbose.
+long aliases. Help and version flags are reserved at every scope, including
+`-H` and `-V`. Use `-d` for verbose.
 Float parsing uses the process locale's decimal separator; the integer-looking
 default `'1'` above works with either dot or comma decimal separators.
 

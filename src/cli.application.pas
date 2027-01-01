@@ -11,31 +11,13 @@ interface
 
 uses
   Classes, SysUtils, Generics.Collections, Generics.Defaults, CLI.Interfaces,
-  CLI.Console, CLI.Internal.Help;
+  CLI.Console;
 
 type
   { List type for storing registered commands }
   TCommandList = specialize TList<ICommand>;
 
-  { Completion protocol and legacy callback types }
   TStringArray = array of string;
-
-  { Legacy callback signatures retained for 1.x source compatibility. }
-  TFlagValueCompletionFunc = function (Args: TStringArray; ToComplete: string): TStringArray;
-  TPositionalCompletionFunc = function (Args: TStringArray; ToComplete: string): TStringArray;
-
-  { Legacy callback records retained for 1.x source compatibility. }
-  TFlagCompletionEntry = record
-    Key: string;
-    Callback: TFlagValueCompletionFunc;
-  end;
-  TFlagCompletionList = array of TFlagCompletionEntry;
-
-  TPosCompletionEntry = record
-    Key: string;
-    Callback: TPositionalCompletionFunc;
-  end;
-  TPosCompletionList = array of TPosCompletionEntry;
 
   { TCLIApplication - Main application class that implements ICLIApplication
     Handles:
@@ -52,7 +34,15 @@ type
     FCommands: TCommandList;    // List of registered commands
     FDebugMode: Boolean;
     function CommandSnapshot: specialize TArray<ICommand>;
-    function DoComplete(const Tokens: TStringArray): TStringList;
+    procedure WriteOutputLine(const Text: string; const Color: TConsoleColor;
+      const UseColor: Boolean);
+    procedure WriteErrorLine(const Text: string; const Color: TConsoleColor;
+      const UseColor: Boolean);
+
+  protected
+    { Writers are borrowed for the duration of this call only. }
+    function RunWithWriters(const Args: array of string;
+      const OutputWriter, ErrorWriter: TCLIWriter): Integer;
   public
     { Creates a new CLI application instance
       @param AName Application name
@@ -86,22 +76,6 @@ type
 
     { Returns a snapshot of the registered commands. }
     property Commands: specialize TArray<ICommand> read CommandSnapshot;
-
-    { Deprecated no-op callback registration retained for 1.x source
-      compatibility. Built-in metadata completion is unaffected. }
-    procedure RegisterFlagValueCompletion(const CommandPath, FlagName: string;
-      Func: TFlagValueCompletionFunc);
-      deprecated 'Custom completion callbacks are non-functional and will be removed in v2.0.0';
-    procedure RegisterPositionalCompletion(const CommandPath: string;
-      ArgIndex: Integer; Func: TPositionalCompletionFunc);
-      deprecated 'Custom completion callbacks are non-functional and will be removed in v2.0.0';
-
-    {$IFDEF CLI_FP_TESTING}
-    function TestComplete(const Tokens: TStringArray): TStringList;
-    { Captures output from the normal execution path for framework tests only. }
-    function TestExecuteAndCapture(const Args: TStringArray;
-      const Output: TStrings): Integer;
-    {$ENDIF}
   end;
 
 const
@@ -125,7 +99,7 @@ function CreateCLIApplication(const Name, Version: string;
 implementation
 
 uses
-  StrUtils, CLI.Command, CLI.Internal.Parser, CLI.Internal.ParameterValues, CLI.Internal.Completion,
+  StrUtils, CLI.Command, CLI.Internal.Help, CLI.Internal.Parser, CLI.Internal.ParameterValues, CLI.Internal.Completion,
   CLI.Internal.Commands, CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
 
 type
@@ -137,20 +111,7 @@ type
     FParsedParams: TStringList; // Parsed command-line parameters
     FParamStartIndex: Integer;  // Index where command parameters start
     FArguments: TStringArray;   // Current arguments, excluding the executable
-    {$IFDEF CLI_FP_TESTING}
-    FOutputCapture: TStrings;
-    function CaptureOutput(const Text: string): Boolean;
-    {$ENDIF}
-
-    { Writes help output to the console, or to the active test capture. }
-    procedure WriteOutput(const Text: string); overload;
-    procedure WriteOutput(const Text: string; const Color: TConsoleColor); overload;
-    procedure WriteHelpLine(const Text: string; const Color: TConsoleColor;
-      const UseColor: Boolean);
-
-    { Writes one line to stderr, or to the active test capture. }
-    procedure WriteErrorOutput(const Text: string); overload;
-    procedure WriteErrorOutput(const Text: string; const Color: TConsoleColor); overload;
+    WriteOutput, WriteErrorOutput: TCLIWriter;
 
     { Reports a usage problem. }
     procedure WriteError(const Text: string);
@@ -168,7 +129,7 @@ type
     { Returns the typed command path, such as "repo clone". }
     function CurrentCommandPath: string;
 
-    function CreateHelpRenderer(const Writer: TCLIHelpWriter): TCLIHelpRenderer;
+    function CreateHelpRenderer: TCLIHelpRenderer;
 
     { Parses command-line arguments into FParsedParams
       Handles both --param=value and -p value formats }
@@ -231,7 +192,8 @@ type
     procedure HandleCompletion;
 
   public
-    constructor Create(App: TCLIApplication; const Args: array of string);
+    constructor Create(App: TCLIApplication; const Args: array of string;
+      const OutputWriter, ErrorWriter: TCLIWriter);
     destructor Destroy; override;
   end;
 
@@ -247,12 +209,15 @@ begin
   FCommands := TCommandList.Create;
 end;
 
-constructor TInvocation.Create(App: TCLIApplication; const Args: array of string);
+constructor TInvocation.Create(App: TCLIApplication; const Args: array of string;
+  const OutputWriter, ErrorWriter: TCLIWriter);
 var
   i: Integer;
 begin
   inherited Create;
   FApp := App;
+  WriteOutput := OutputWriter;
+  WriteErrorOutput := ErrorWriter;
   FParsedParams := TStringList.Create;
   SetLength(FArguments, Length(Args));
   for i := 0 to High(Args) do
@@ -265,43 +230,6 @@ begin
   inherited;
 end;
 
-{$IFDEF CLI_FP_TESTING}
-function TInvocation.CaptureOutput(const Text: string): Boolean;
-begin
-  Result := Assigned(FOutputCapture);
-  if Result then
-    FOutputCapture.Add(SanitizeTerminalText(Text));
-end;
-{$ENDIF}
-
-procedure TInvocation.WriteOutput(const Text: string);
-begin
-  {$IFDEF CLI_FP_TESTING}
-  if CaptureOutput(Text) then
-    Exit;
-  {$ENDIF}
-  TConsole.WriteLn(Text);
-end;
-
-procedure TInvocation.WriteOutput(const Text: string;
-  const Color: TConsoleColor);
-begin
-  {$IFDEF CLI_FP_TESTING}
-  if CaptureOutput(Text) then
-    Exit;
-  {$ENDIF}
-  TConsole.WriteLn(Text, Color);
-end;
-
-procedure TInvocation.WriteHelpLine(const Text: string;
-  const Color: TConsoleColor; const UseColor: Boolean);
-begin
-  if UseColor then
-    WriteOutput(Text, Color)
-  else
-    WriteOutput(Text);
-end;
-
 function TCLIApplication.CommandSnapshot: specialize TArray<ICommand>;
 var
   i: Integer;
@@ -312,28 +240,9 @@ begin
     Result[i] := FCommands[i];
 end;
 
-procedure TInvocation.WriteErrorOutput(const Text: string);
-begin
-  {$IFDEF CLI_FP_TESTING}
-  if CaptureOutput(Text) then
-    Exit;
-  {$ENDIF}
-  TConsole.WriteErrorLn(Text);
-end;
-
-procedure TInvocation.WriteErrorOutput(const Text: string;
-  const Color: TConsoleColor);
-begin
-  {$IFDEF CLI_FP_TESTING}
-  if CaptureOutput(Text) then
-    Exit;
-  {$ENDIF}
-  TConsole.WriteErrorLn(Text, Color);
-end;
-
 procedure TInvocation.WriteError(const Text: string);
 begin
-  WriteErrorOutput('Error: ' + Text, ccRed);
+  WriteErrorOutput('Error: ' + Text, ccRed, True);
 end;
 
 procedure TInvocation.WriteSuggestion(const Typed: string;
@@ -343,7 +252,7 @@ var
 begin
   Suggestion := ClosestMatch(Typed, Candidates);
   if Suggestion <> '' then
-    WriteErrorOutput('Did you mean "' + Suggestion + '"?', ccYellow);
+    WriteErrorOutput('Did you mean "' + Suggestion + '"?', ccYellow, True);
 end;
 
 procedure TInvocation.WriteAvailable(const Kind: string;
@@ -372,11 +281,10 @@ begin
     Result := Trim(Result + ' ' + ArgumentAt(i));
 end;
 
-function TInvocation.CreateHelpRenderer(
-  const Writer: TCLIHelpWriter): TCLIHelpRenderer;
+function TInvocation.CreateHelpRenderer: TCLIHelpRenderer;
 begin
   Result := TCLIHelpRenderer.Create(FApp.FName, FApp.FVersion, ProgramName, FApp.FRootCommand,
-    FApp.CommandSnapshot, Writer);
+    FApp.CommandSnapshot, WriteOutput);
 end;
 
 destructor TCLIApplication.Destroy;
@@ -411,11 +319,31 @@ begin
   Result := Run(Args);
 end;
 
+procedure TCLIApplication.WriteOutputLine(const Text: string;
+  const Color: TConsoleColor; const UseColor: Boolean);
+begin
+  if UseColor then TConsole.WriteLn(Text, Color) else TConsole.WriteLn(Text);
+end;
+
+procedure TCLIApplication.WriteErrorLine(const Text: string;
+  const Color: TConsoleColor; const UseColor: Boolean);
+begin
+  if UseColor then TConsole.WriteErrorLn(Text, Color) else TConsole.WriteErrorLn(Text);
+end;
+
 function TCLIApplication.Run(const Args: array of string): Integer;
+begin
+  Result := RunWithWriters(Args, @WriteOutputLine, @WriteErrorLine);
+end;
+
+function TCLIApplication.RunWithWriters(const Args: array of string;
+  const OutputWriter, ErrorWriter: TCLIWriter): Integer;
 var
   Invocation: TInvocation;
 begin
-  Invocation := TInvocation.Create(Self, Args);
+  if not Assigned(OutputWriter) or not Assigned(ErrorWriter) then
+    raise EArgumentNilException.Create('Both output writers are required');
+  Invocation := TInvocation.Create(Self, Args, OutputWriter, ErrorWriter);
   try
     Result := Invocation.ExecuteArguments;
   finally
@@ -440,13 +368,10 @@ function TInvocation.HandleGlobalRequest: Boolean;
 
   procedure WriteScript(const Script: TCompletionScript);
   var
-    Line: TCompletionScriptLine;
+    Line: string;
   begin
     for Line in Script do
-      if Line.CaptureThroughApplication then
-        WriteOutput(Line.Text)
-      else
-        TConsole.WriteLn(Line.Text);
+      WriteOutput(Line);
   end;
 
 begin
@@ -458,21 +383,19 @@ begin
     Exit;
   end;
 
-  if (ArgumentCount >= 1) and
-    ((ArgumentAt(1) = '-h') or (ArgumentAt(1) = '--help')) then
+  if IsHelpFlag(ArgumentAt(1)) then
   begin
     ShowHelp;
     Exit;
   end;
 
-  if (ArgumentCount >= 1) and (ArgumentAt(1) = '--help-complete') then
+  if ArgumentAt(1) = '--help-complete' then
   begin
     ShowCompleteHelp;
     Exit;
   end;
 
-  if (ArgumentCount >= 1) and
-    (SameText(ArgumentAt(1), '-v') or SameText(ArgumentAt(1), '--version')) then
+  if SameText(ArgumentAt(1), '-v') or SameText(ArgumentAt(1), '--version') then
   begin
     ShowVersion;
     Exit;
@@ -484,11 +407,11 @@ begin
       ((Pos('.bashrc', LowerCase(ArgumentAt(2))) > 0) or
        (Pos('.bash_profile', LowerCase(ArgumentAt(2))) > 0)) then
     begin
-      TConsole.WriteErrorLn('Warning: Do NOT write completion scripts directly to .bashrc or .bash_profile! Source them instead to avoid polluting your shell config.', ccYellow);
-      TConsole.WriteErrorLn('Example:');
-      TConsole.WriteErrorLn('  ./'+ExtractFileName(ParamStr(0))+' --completion-file > myapp-completion.sh');
-      TConsole.WriteErrorLn('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');
-      TConsole.WriteErrorLn('');
+      WriteErrorOutput('Warning: Do NOT write completion scripts directly to .bashrc or .bash_profile! Source them instead to avoid polluting your shell config.', ccYellow, True);
+      WriteErrorOutput('Example:');
+      WriteErrorOutput('  ./'+ExtractFileName(ParamStr(0))+' --completion-file > myapp-completion.sh');
+      WriteErrorOutput('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');
+      WriteErrorOutput('');
     end;
     WriteScript(RenderBashCompletionScript(FApp.FName, FApp.CommandSnapshot, FApp.FRootCommand,
       ExtractFileName(ParamStr(0)), ParamStr(0), FApp.FDebugMode));
@@ -497,10 +420,6 @@ begin
 
   if ArgumentAt(1) = '--completion-file-pwsh' then
   begin
-    TConsole.WriteLn('# Usage: ./' + ExtractFileName(ParamStr(0)) + ' --completion-file-pwsh > myapp-completion.ps1');
-    TConsole.WriteLn('# Then in PowerShell:');
-    TConsole.WriteLn('#   . ./myapp-completion.ps1');
-    TConsole.WriteLn('# To make it permanent, add the above line to your $PROFILE');
     WriteScript(RenderPowerShellCompletionScript(ExtractFileName(ParamStr(0)),
       ParamStr(0)));
     Exit;
@@ -586,7 +505,7 @@ var
 begin
   Result := True;
   for i := FParamStartIndex to ArgumentCount do
-    if (ArgumentAt(i) = '-h') or (ArgumentAt(i) = '--help') then
+    if IsHelpFlag(ArgumentAt(i)) then
     begin
       if FCurrentCommand = FApp.FRootCommand then
         ShowHelp
@@ -666,7 +585,7 @@ begin
   except
     on E: Exception do
     begin
-      WriteErrorOutput('Error executing command: ' + E.Message, ccRed);
+      WriteErrorOutput('Error executing command: ' + E.Message, ccRed, True);
       Result := 1;
     end;
   end;
@@ -681,7 +600,7 @@ end;
 
 procedure TInvocation.WriteParserTrace(const Text: string);
 begin
-  WriteOutput(Text, ccCyan);
+  WriteOutput(Text, ccCyan, True);
 end;
 
 function TInvocation.ParseCommandLine: Boolean;
@@ -750,7 +669,7 @@ procedure TInvocation.ShowHelp;
 var
   Renderer: TCLIHelpRenderer;
 begin
-  Renderer := CreateHelpRenderer(@WriteHelpLine);
+  Renderer := CreateHelpRenderer;
   try
     Renderer.ShowGeneral;
   finally
@@ -762,7 +681,7 @@ procedure TInvocation.ShowCommandHelp(const Command: ICommand);
 var
   Renderer: TCLIHelpRenderer;
 begin
-  Renderer := CreateHelpRenderer(@WriteHelpLine);
+  Renderer := CreateHelpRenderer;
   try
     Renderer.ShowCommand(Command.Description, Command.Parameters,
       Command.SubCommands, CurrentCommandPath);
@@ -780,7 +699,7 @@ procedure TInvocation.ShowCompleteHelp;
 var
   Renderer: TCLIHelpRenderer;
 begin
-  Renderer := CreateHelpRenderer(@WriteHelpLine);
+  Renderer := CreateHelpRenderer;
   try
     Renderer.ShowComplete;
   finally
@@ -799,66 +718,20 @@ begin
   Result := TCLIApplication.Create(Name, Version, RootCommand);
 end;
 
-{$push}{$warn 5024 off}  // Deprecated no-ops ignore their parameters
-procedure TCLIApplication.RegisterFlagValueCompletion(const CommandPath, FlagName: string; Func: TFlagValueCompletionFunc);
-begin
-  // Deprecated no-op retained for 1.x source compatibility.
-end;
-
-procedure TCLIApplication.RegisterPositionalCompletion(const CommandPath: string; ArgIndex: Integer; Func: TPositionalCompletionFunc);
-begin
-  // Deprecated no-op retained for 1.x source compatibility.
-end;
-{$pop}
-
-function TCLIApplication.DoComplete(const Tokens: TStringArray): TStringList;
-begin
-  Result := CompleteCLI(Tokens, FRootCommand, CommandSnapshot);
-end;
-
 procedure TInvocation.HandleCompletion;
 var
   i: Integer;
-  Tokens: TStringArray;
-  outList: TStringList;
+  Candidates: TStringList;
 begin
-  // Build tokens after the hidden __complete argument.
-  Tokens := nil;
-  SetLength(Tokens, ArgumentCount - 1);
-  for i := 0 to ArgumentCount - 2 do
-    Tokens[i] := ArgumentAt(i + 2);
-
-  outList := FApp.DoComplete(Tokens);
+  // Drop the hidden __complete verb, retaining any trailing empty token.
+  Candidates := CompleteCLI(Copy(FArguments, 1, ArgumentCount - 1),
+    FApp.FRootCommand, FApp.CommandSnapshot);
   try
-    for i := 0 to outList.Count - 1 do
-      TConsole.WriteLn(outList[i]);
+    for i := 0 to Candidates.Count - 1 do
+      WriteOutput(Candidates[i]);
   finally
-    outList.Free;
+    Candidates.Free;
   end;
 end;
-
-{$IFDEF CLI_FP_TESTING}
-function TCLIApplication.TestComplete(const Tokens: TStringArray): TStringList;
-begin
-  Result := DoComplete(Tokens);
-end;
-
-function TCLIApplication.TestExecuteAndCapture(const Args: TStringArray;
-  const Output: TStrings): Integer;
-var
-  Invocation: TInvocation;
-begin
-  if not Assigned(Output) then
-    raise EArgumentNilException.Create('Output capture cannot be nil');
-
-  Invocation := TInvocation.Create(Self, Args);
-  try
-    Invocation.FOutputCapture := Output;
-    Result := Invocation.ExecuteArguments;
-  finally
-    Invocation.Free;
-  end;
-end;
-{$ENDIF}
 
 end.

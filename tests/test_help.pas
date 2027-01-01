@@ -26,7 +26,7 @@ uses
 
 procedure THelpTests.Test_5_1_BasicHelp;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Root, Deploy: TTestCommand;
   Output: TStringList;
 begin
@@ -34,12 +34,12 @@ begin
   Root.AddStringParameter('-c', '--config', 'Configuration file', True);
   Root.AddStringParameter('-f', '--format', 'Output format', False, 'json');
   Deploy := TTestCommand.Create('deploy', 'Deploy the current release');
-  App := TCLIApplication.Create('TestApp', '1.0.0', Root);
+  App := TTestApplication.Create('TestApp', '1.0.0', Root);
   Output := TStringList.Create;
   try
     App.RegisterCommand(Deploy);
     AssertEquals('General help should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['--help']), Output));
+      App.RunCaptured(['--help'], Output));
     AssertTrue('General help should include the application version',
       Pos('TestApp version 1.0.0', Output.Text) > 0);
     AssertTrue('General help should include usage',
@@ -62,18 +62,18 @@ end;
 
 procedure THelpTests.Test_5_2_CommandHelp;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TTestCommand;
   Output: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.0.0');
+  App := TTestApplication.Create('TestApp', '1.0.0');
   Cmd := TTestCommand.Create('test', 'Test command');
   Output := TStringList.Create;
   try
     Cmd.AddIntegerParameter('-r', '--retries', 'Retry count', False, '3');
     App.RegisterCommand(Cmd);
     AssertEquals('Command help should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['test', '--help']), Output));
+      App.RunCaptured(['test', '--help'], Output));
     AssertTrue('Command help should include command usage',
       Pos('test [options]', Output.Text) > 0);
     AssertTrue('Command help should include the command description',
@@ -90,18 +90,18 @@ end;
 
 procedure THelpTests.Test_5_3_CompleteHelp;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TTestCommand;
   Output: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.0.0');
+  App := TTestApplication.Create('TestApp', '1.0.0');
   Cmd := TTestCommand.Create('report', 'Generate a report');
   Output := TStringList.Create;
   try
     Cmd.AddStringParameter('-o', '--output', 'Output file', True);
     App.RegisterCommand(Cmd);
     AssertEquals('Complete help should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['--help-complete']), Output));
+      App.RunCaptured(['--help-complete'], Output));
     AssertTrue('Complete help should include its summary',
       Pos('Complete reference for all commands and options.', Output.Text) > 0);
     AssertTrue('Complete help should include global options',
@@ -118,18 +118,18 @@ end;
 
 procedure THelpTests.Test_5_4_HelpExamples;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TTestCommand;
   Output: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.0.0');
+  App := TTestApplication.Create('TestApp', '1.0.0');
   Cmd := TTestCommand.Create('test', 'Test command');
   Output := TStringList.Create;
   try
     Cmd.AddStringParameter('-n', '--name', 'Name to greet', False, 'World');
     App.RegisterCommand(Cmd);
     AssertEquals('Command help should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['test', '--help']), Output));
+      App.RunCaptured(['test', '--help'], Output));
     AssertTrue('Command help should include option flags',
       Pos('--name', Output.Text) > 0);
     AssertTrue('Command help should include option descriptions',
@@ -144,11 +144,11 @@ end;
 
 procedure THelpTests.Test_5_5_SubCommandHelp;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   MainCmd, SubCmd: TTestCommand;
   Output: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.0.0');
+  App := TTestApplication.Create('TestApp', '1.0.0');
   MainCmd := TTestCommand.Create('main', 'Main command');
   SubCmd := TTestCommand.Create('sub', 'Sub command');
   Output := TStringList.Create;
@@ -156,7 +156,7 @@ begin
     MainCmd.AddSubCommand(SubCmd);
     App.RegisterCommand(MainCmd);
     AssertEquals('Parent command help should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['main', '--help']), Output));
+      App.RunCaptured(['main', '--help'], Output));
     AssertTrue('Parent help should include a subcommand section',
       Pos('Commands:', Output.Text) > 0);
     AssertTrue('Parent help should include subcommand names',
@@ -171,18 +171,18 @@ end;
 
 procedure THelpTests.Test_9_7_HelpExtraArgumentsAndValueMiss;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TTestCommand;
   Output: TStringList;
   Value: string;
 begin
-  App := TCLIApplication.Create('TestApp', '1.5.0');
+  App := TTestApplication.Create('TestApp', '1.5.0');
   Cmd := TTestCommand.Create('test', 'Test command');
   Output := TStringList.Create;
   try
     App.RegisterCommand(Cmd);
     AssertEquals('Global help with extra arguments should be deterministic', 0,
-      App.TestExecuteAndCapture(MakeArgs(['--help', 'extra']), Output));
+      App.RunCaptured(['--help', 'extra'], Output));
     AssertTrue('Global help should still be shown with extra arguments',
       Pos('Usage:', Output.Text) > 0);
     AssertFalse(Assigned(Cmd.LastContext));

@@ -175,7 +175,7 @@ end;
 
 procedure TTerminalTests.Test_9_9_TerminalTextSanitization;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TTestCommand;
   Output: TStringList;
 begin
@@ -183,13 +183,13 @@ begin
     'Safe[31m' + #13#10 + '✓',
     SanitizeTerminalText('Safe' + #27 + '[31m' + #0 + #13#10 + '✓'));
 
-  App := TCLIApplication.Create('TestApp', '1.5.0');
+  App := TTestApplication.Create('TestApp', '1.5.0');
   Cmd := TTestCommand.Create('safe', 'Description' + #27 + '[31m' + #0);
   Output := TStringList.Create;
   try
     App.RegisterCommand(Cmd);
     AssertEquals('Help should remain available for sanitized descriptions', 0,
-      App.TestExecuteAndCapture(MakeArgs(['--help']), Output));
+      App.RunCaptured(['--help'], Output));
     AssertTrue('Help should preserve printable description text',
       Pos('Description[31m', Output.Text) > 0);
     AssertEquals('Captured help should contain no ESC characters', 0,

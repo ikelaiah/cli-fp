@@ -9,19 +9,18 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 ## v2.0.0 — Make Execution State Explicit
 
-Alpha.1 introduces `Run` and a read-only context per dispatch. See the
+Alpha.2 separates framework output from diagnostics, removes legacy completion
+callbacks and test hooks, and reserves help flags. See the
 [accepted execution context and migration plan](docs/decisions/ADR-003-execution-context.md).
 
 - Design positional arguments and the `--` terminator together.
-- Remove test-only methods and mutable state from `TCLIApplication`.
-- Remove APIs deprecated in 1.x, including completion callbacks.
-- Reserve `-h` and `--help` at registration.
-- Reconsider the `CLI.Errors` hierarchy.
+- Add registration, validation, help, completion and generation for positional slots together.
 
 ## Released
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v2.0.0-alpha.1 | 2027-01-01 | Explicit execution contexts and `App.Run` (prerelease) |
 | v1.10.0 | 2027-01-01 | Runtime maintenance and lower memory use for typo suggestions |
 | v1.9.2 | 2026-12-28 | Documentation style picker |
 | v1.9.1 | 2026-12-28 | Versioned documentation on DocSprout 1.21.3 |

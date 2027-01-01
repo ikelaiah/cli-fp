@@ -77,7 +77,7 @@ Flag matching is case-insensitive. The last occurrence wins across both
 aliases: `--name Alice -n Bob` and `-n Alice --NAME=Bob` both retrieve `Bob`.
 Equals syntax is supported for long options only: `-n=Ada` is an error, use
 `-n Ada`.
-`-v` and `--version`, including case variants, are reserved for the application
+`-h`, `--help`, `-v` and `--version`, including case variants, are reserved
 at root, named and nested scopes. Use `-d` or long-only `--verbose` for verbosity.
 
 ## Use a validated value

@@ -9,6 +9,7 @@ uses
 
 procedure ValidateCommandName(const Name, Context: string;
   const AllowEmpty: Boolean = False);
+function IsHelpFlag(const Flag: string): Boolean;
 procedure ValidateParameterDefinition(const Parameter: ICommandParameter;
   const Context: string);
 procedure ValidateCommandTree(const Command: ICommand;
@@ -62,11 +63,19 @@ begin
       '%s name "%s" must not begin with a dash', [Context, Name]);
 end;
 
+function IsHelpFlag(const Flag: string): Boolean;
+begin
+  Result := SameText(Flag, '-h') or SameText(Flag, '--help');
+end;
+
 procedure ValidateParameterDefinition(const Parameter: ICommandParameter;
   const Context: string);
 begin
   if not Assigned(Parameter) then
     raise EArgumentNilException.CreateFmt('%s parameter cannot be nil', [Context]);
+  if IsHelpFlag(Parameter.ShortFlag) or IsHelpFlag(Parameter.LongFlag) then
+    raise EArgumentException.CreateFmt(
+      '%s: -h and --help are reserved for help requests', [Context]);
   if SameText(Parameter.ShortFlag, '-v') or
     SameText(Parameter.LongFlag, '--version') then
     raise EArgumentException.CreateFmt(

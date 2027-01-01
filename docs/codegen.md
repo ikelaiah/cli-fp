@@ -84,7 +84,7 @@ cli-fp-gen remove command <cmd/path> [--cascade] [--project <dir-or-spec-file>] 
 Use `init` once. Use `add command` or edit `clifp.json`, then run `generate`.
 The generator tool's own `init --version <value>` sets application metadata;
 it is distinct from a generated application's reserved version request.
-In generated specifications, `-v` and `--version` (including case variants)
+In generated specifications, `-h`, `--help`, `-v` and `--version` (including case variants)
 cannot be registered as user options at any scope. Use `-d`/`--verbose`.
 Use `remove command` for a command entry; add `--cascade` when its nested
 commands should be removed too. Try `--dry-run` before a substantial change.

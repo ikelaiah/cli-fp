@@ -20,7 +20,7 @@ variables or states the command pattern it depends on.
 | `CLI.Parameter` | Low-level `ICommandParameter` construction |
 | `CLI.Console` | Coloured terminal output and cursor control |
 | `CLI.Progress` | Spinners and progress bars |
-| `CLI.Errors` | Framework exception type |
+| `CLI.Errors` | Optional application exception types |
 | `CLI.Validation` | Supported definition-validation helpers; registration normally calls them for you |
 
 ## Application
@@ -96,7 +96,7 @@ function ArgumentAt(Index: Integer): string;
 ```
 
 Each dispatch receives a read-only snapshot. It remains valid after the
-application is freed. Retaining it also retains any passwords. In alpha.1
+application is freed. Retaining it also retains any passwords. In alpha.2
 the argument count is zero and every index raises `ERangeError`.
 
 `Context.TryGetOption` accepts either registered flag and returns a string.
@@ -241,7 +241,9 @@ application introduces, or broader `Exception` only where useful recovery or
 context is possible.
 
 Applications receive `-h`/`--help`, `--help-complete`, and `-v`/`--version`.
-From v1.6.1, `-v`/`--version` are reserved case-insensitively throughout command
+In alpha.2, registering `-h`, `--help` or any case variant raises
+`EArgumentException`. These flags request help at every command level.
+Since v1.6.1, `-v`/`--version` are reserved case-insensitively throughout command
 trees. Used as options, they print the application version, return 0, and skip
 validation/dispatch at root, named and nested scopes. An equals-form value such
 as `--name=--version` remains a value. Conflicting definitions now raise a
@@ -255,7 +257,7 @@ Definitions are validated when commands are registered or parameters are
 added. Invalid names, flags, duplicate siblings/options, nil commands, and
 command-tree cycles raise developer-facing exceptions. The parser rejects
 unexpected positional arguments with exit code `1`; it does not implement the
-`--` terminator in alpha.1.
+`--` terminator in alpha.2.
 
 ## Supporting validation
 

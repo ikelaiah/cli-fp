@@ -112,6 +112,16 @@ try {
     expect(exe, ['--name', 'Ada', '-V'], 'hello version 1.0.0');
     expect(exe, ['--help'], '--name');
     expect(exe, ['--unknown'], 'Unknown parameter', 1);
+    // Exercise both real process streams, including completion script headers.
+    const bash = spawnSync(exe, ['--completion-file', '.bashrc'], { encoding: 'utf8' });
+    assert.equal(bash.status, 0);
+    assert.ok(bash.stdout.startsWith('#!/bin/bash'));
+    assert.ok(!bash.stdout.includes('Warning:'));
+    assert.ok(bash.stderr.includes('Warning:'));
+    assert.ok(!bash.stderr.includes('#!/bin/bash'));
+    invocations++;
+    const pwsh = run(exe, ['--completion-file-pwsh']);
+    assert.equal(pwsh.match(/^# Usage:/gm)?.length, 1);
   }
   const how = blocks('docs/how-to.md', 'pascal');
   const greet = compile(program(how[0], how[1]));

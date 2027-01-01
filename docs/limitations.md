@@ -13,7 +13,7 @@ Current boundaries, verified against the source and tests.
   subcommands do not inherit them.
 - The framework has no persistent/global option model across a command tree.
 - A command group does not inherit child options.
-- `-h` and `--help` always show help. Do not register them as user options.
+- `-h` and `--help` are reserved at every scope, including case variants.
 - A top-level command with subcommands always shows help when run alone. A
   nested group runs its own `Execute`; make it a `TGroupCommand` for the same
   result. Both reject options they do not define.
@@ -51,8 +51,8 @@ Current boundaries, verified against the source and tests.
 
 - Built-in completion covers registered commands, subcommands, options,
   Boolean values, and enum choices.
-- Dynamic/custom completion callbacks are deprecated no-op methods in the 1.x
-  API. They do not supply filesystem, database, or API candidates.
+- The framework has no dynamic callbacks for filesystem, database or API
+  candidates. The deprecated 1.x registration methods were removed in alpha.2.
 
 If one of these boundaries blocks your design, use a small application-level
 parser around the framework or open an issue with a concrete desired command
