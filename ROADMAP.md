@@ -9,6 +9,8 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 ## v2.0.0 — Make Execution State Explicit
 
+Review the [proposed execution context and migration plan](docs/decisions/ADR-003-execution-context.md).
+
 - Design positional arguments and the `--` terminator together.
 - Give commands an explicit execution context; remove the shared parsed-value
   list.
