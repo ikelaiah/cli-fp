@@ -124,6 +124,11 @@
         <UnitName Value="Test_Parsing"/>
       </Unit>
       <Unit>
+        <Filename Value="test_internal_parser.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Internal_Parser"/>
+      </Unit>
+      <Unit>
         <Filename Value="test_help.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Test_Help"/>

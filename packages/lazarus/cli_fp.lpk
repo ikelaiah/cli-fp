@@ -83,6 +83,11 @@ SOFTWARE. "/>
         <AddToUsesPkgSection Value="False"/>
       </Item>
       <Item>
+        <Filename Value="..\..\src\cli.internal.parser.pas"/>
+        <UnitName Value="CLI.Internal.Parser"/>
+        <AddToUsesPkgSection Value="False"/>
+      </Item>
+      <Item>
         <Filename Value="..\..\src\cli.internal.text.pas"/>
         <UnitName Value="CLI.Internal.Text"/>
         <AddToUsesPkgSection Value="False"/>

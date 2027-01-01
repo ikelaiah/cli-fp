@@ -91,7 +91,7 @@ type
     { Parses command-line arguments into FParsedParams
       Handles both --param=value and -p value formats }
     function ParseCommandLine: Boolean;
-    procedure ReadOption(var Index: Integer; out Flag, Value: string);
+    procedure WriteParserTrace(const Text: string);
     function HandleCurrentCommandVersion: Boolean;
 
     { Loads the process command line into FArguments. }
@@ -151,10 +151,6 @@ type
       @param Value Output parameter that receives the value
       @returns True if parameter has value, False otherwise }
     function GetParameterValue(const Param: ICommandParameter; out Value: string): Boolean;
-
-    { Returns True when Candidate is a signed numeric value accepted by Param. }
-    function IsNegativeNumericValue(const Param: string;
-      const Candidate: string): Boolean;
 
     { Shows complete help for all commands. }
     procedure ShowCompleteHelp;
@@ -260,7 +256,7 @@ function CreateCLIApplication(const Name, Version: string;
 implementation
 
 uses
-  StrUtils, CLI.Internal.ParameterValues, CLI.Internal.Completion,
+  StrUtils, CLI.Internal.Parser, CLI.Internal.ParameterValues, CLI.Internal.Completion,
   CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
 
 { Returns the names of Commands, in order. }
@@ -685,127 +681,33 @@ begin
   end;
 end;
 
-{ Read one option using the same token boundaries for version requests and
-  normal parsing. Equals syntax is supported only for long options. }
-procedure TCLIApplication.ReadOption(var Index: Integer; out Flag, Value: string);
-var
-  Separator: Integer;
+function TCLIApplication.HandleCurrentCommandVersion: Boolean;
 begin
-  Flag := ArgumentAt(Index);
-  Value := '';
-  Separator := Pos('=', Flag);
-  if StartsStr('--', Flag) and (Separator > 0) then
-  begin
-    Value := Copy(Flag, Separator + 1, Length(Flag));
-    Flag := Copy(Flag, 1, Separator - 1);
-  end
-  else if (Index < ArgumentCount) and
-    (not StartsStr('-', ArgumentAt(Index + 1)) or
-     IsNegativeNumericValue(Flag, ArgumentAt(Index + 1))) then
-  begin
-    Inc(Index);
-    Value := ArgumentAt(Index);
-  end;
-  Inc(Index);
+  Result := HasVersionOption(FCurrentCommand, FArguments, FParamStartIndex);
+  if Result then
+    ShowVersion;
 end;
 
-function TCLIApplication.HandleCurrentCommandVersion: Boolean;
-var
-  Index: Integer;
-  Flag, Value: string;
+procedure TCLIApplication.WriteParserTrace(const Text: string);
 begin
-  Result := False;
-  Index := FParamStartIndex;
-  while Index <= ArgumentCount do
-  begin
-    if not StartsStr('-', ArgumentAt(Index)) then
-      Exit;
-    ReadOption(Index, Flag, Value);
-    if SameText(Flag, '-v') or SameText(Flag, '--version') then
-    begin
-      ShowVersion;
-      Exit(True);
-    end;
-  end;
+  WriteOutput(Text, ccCyan);
 end;
 
 function TCLIApplication.ParseCommandLine: Boolean;
 var
-  i: Integer;
-  Param, Value: string;
+  Trace: TParserTrace;
+  Problem: string;
 begin
-  Result := True;
-  FParsedParams.Clear;
-  i := FParamStartIndex; // Start after program name and command name(s)
-
+  Trace := nil;
   if FDebugMode then
-    WriteOutput('Parsing command line...', ccCyan);
-
-  while i <= ArgumentCount do
+    Trace := @WriteParserTrace;
+  Problem := ParseOptions(FCurrentCommand, FArguments, FParamStartIndex,
+    FParsedParams, Trace);
+  Result := Problem = '';
+  if not Result then
   begin
-    Param := ArgumentAt(i);
-    if FDebugMode then
-      WriteOutput('Processing argument ' + IntToStr(i) + ': ' +
-        RedactArgument(FCurrentCommand, Param), ccCyan);
-
-    if not StartsStr('-', Param) then
-    begin
-      WriteError('Unexpected positional argument "' + Param + '"');
-      WriteHelpHint;
-      Exit(False);
-    end;
-
-    if not StartsStr('--', Param) and (Pos('=', Param) > 0) then
-    begin
-      // Name only the flag: the rest may be a password.
-      Param := Copy(Param, 1, Pos('=', Param) - 1);
-      WriteError('Short option "' + Param + '" takes a separate value; use "' +
-        Param + ' <value>"');
-      WriteHelpHint;
-      Exit(False);
-    end;
-
-    ReadOption(i, Param, Value);
-    // Keep every occurrence, including empty values, in command-line order.
-    FParsedParams.Add(Param + '=' + Value);
-    if FDebugMode then
-      WriteOutput('  Added: ' + Param + ' = ' +
-        RedactParameterValue(FCurrentCommand, Param, Value), ccCyan);
-  end;
-
-  if FDebugMode then
-  begin
-    WriteOutput('Parsed parameters:', ccCyan);
-    for i := 0 to FParsedParams.Count - 1 do
-    begin
-      WriteOutput('  ' + FParsedParams.Names[i] + ' = ' +
-        RedactParameterValue(FCurrentCommand, FParsedParams.Names[i],
-          FParsedParams.ValueFromIndex[i]),
-        ccCyan);
-    end;
-  end;
-end;
-
-function TCLIApplication.IsNegativeNumericValue(const Param: string;
-  const Candidate: string): Boolean;
-var
-  CommandParam: ICommandParameter;
-  IntValue: Integer;
-  FloatValue: Double;
-begin
-  Result := False;
-  if not StartsStr('-', Candidate) then
-    Exit;
-
-  CommandParam := FindParameterByFlag(FCurrentCommand, Param);
-  if not Assigned(CommandParam) then
-    Exit;
-
-  case CommandParam.ParamType of
-    ptInteger:
-      Result := TryStrToInt(Candidate, IntValue);
-    ptFloat:
-      Result := TryStrToFloat(Candidate, FloatValue);
+    WriteError(Problem);
+    WriteHelpHint;
   end;
 end;
 
