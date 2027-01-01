@@ -46,6 +46,7 @@ type
     procedure UnrelatedWordsGetNoSuggestion;
     procedure UnknownCommandListsChoices;
     procedure ShortOnlyOptionIsNamedInErrors;
+    procedure EnumErrorListsChoicesInDeclarationOrder;
     procedure RootOnlyAppReportsPositionalArgument;
     procedure ShortEqualsFormIsRejected;
     procedure ShortEqualsFormNeverPrintsItsValue;
@@ -273,6 +274,20 @@ procedure TOutputTests.ShortOnlyOptionIsNamedInErrors;
 begin
   AssertEquals(1, RunTool(['repo', 'clone', '--url', 'https://x', '-j', 'many']));
   AssertShows('Error: Parameter "-j" must be an integer');
+end;
+
+procedure TOutputTests.EnumErrorListsChoicesInDeclarationOrder;
+var
+  Cmd: TSilentCommand;
+begin
+  Cmd := TSilentCommand.Create('build', 'Build project');
+  Cmd.AddEnumParameter('-m', '--mode', 'Mode', 'normal mode|fast mode');
+  FApp.RegisterCommand(Cmd);
+
+  AssertEquals(0, RunTool(['build', '-m', 'FAST MODE']));
+  AssertEquals(1, RunTool(['build', '--mode=slow']));
+  AssertShows('Error: Parameter "--mode" must be one of: normal mode, fast mode');
+  AssertEquals(1, Cmd.Executions);
 end;
 
 procedure TOutputTests.RootOnlyAppReportsPositionalArgument;

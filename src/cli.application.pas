@@ -56,7 +56,8 @@ type
     FDebugMode: Boolean;        // Debug output flag
     FArguments: TStringArray;   // Current arguments, excluding the executable
     {$IFDEF CLI_FP_TESTING}
-    FOutputCapture: TStrings;   // Exists only in framework test builds
+    FOutputCapture: TStrings;
+    function CaptureOutput(const Text: string): Boolean;
     {$ENDIF}
 
     { Writes help output to the console, or to the active test capture. }
@@ -146,12 +147,6 @@ type
       @returns True if validation passes, False otherwise }
     function ValidateCommand: Boolean;
     
-    { Gets parameter value for a command parameter
-      @param Param The parameter to get value for
-      @param Value Output parameter that receives the value
-      @returns True if parameter has value, False otherwise }
-    function GetParameterValue(const Param: ICommandParameter; out Value: string): Boolean;
-
     { Shows complete help for all commands. }
     procedure ShowCompleteHelp;
     
@@ -163,12 +158,6 @@ type
       @returns TStringList containing all valid flags }
     function GetValidParameterFlags: TStringList;
     
-    { Outputs a Bash completion script for the application }
-    procedure OutputBashCompletionScript;
-    
-    { Outputs a PowerShell completion script for the application }
-    procedure OutputPowerShellCompletionScript;
-
     { Hidden completion entrypoint handler (invoked when first arg is '__complete') }
     procedure HandleCompletion;
 
@@ -290,29 +279,32 @@ begin
   SetLength(FArguments, 0);
 end;
 
+{$IFDEF CLI_FP_TESTING}
+function TCLIApplication.CaptureOutput(const Text: string): Boolean;
+begin
+  Result := Assigned(FOutputCapture);
+  if Result then
+    FOutputCapture.Add(SanitizeTerminalText(Text));
+end;
+{$ENDIF}
+
 procedure TCLIApplication.WriteOutput(const Text: string);
 begin
   {$IFDEF CLI_FP_TESTING}
-  if Assigned(FOutputCapture) then
-  begin
-    FOutputCapture.Add(SanitizeTerminalText(Text));
+  if CaptureOutput(Text) then
     Exit;
-  end;
   {$ENDIF}
-  TConsole.WriteLn(SanitizeTerminalText(Text));
+  TConsole.WriteLn(Text);
 end;
 
 procedure TCLIApplication.WriteOutput(const Text: string;
   const Color: TConsoleColor);
 begin
   {$IFDEF CLI_FP_TESTING}
-  if Assigned(FOutputCapture) then
-  begin
-    FOutputCapture.Add(SanitizeTerminalText(Text));
+  if CaptureOutput(Text) then
     Exit;
-  end;
   {$ENDIF}
-  TConsole.WriteLn(SanitizeTerminalText(Text), Color);
+  TConsole.WriteLn(Text, Color);
 end;
 
 procedure TCLIApplication.WriteHelpLine(const Text: string;
@@ -337,11 +329,8 @@ end;
 procedure TCLIApplication.WriteErrorOutput(const Text: string);
 begin
   {$IFDEF CLI_FP_TESTING}
-  if Assigned(FOutputCapture) then
-  begin
-    FOutputCapture.Add(SanitizeTerminalText(Text));
+  if CaptureOutput(Text) then
     Exit;
-  end;
   {$ENDIF}
   TConsole.WriteErrorLn(Text);
 end;
@@ -350,11 +339,8 @@ procedure TCLIApplication.WriteErrorOutput(const Text: string;
   const Color: TConsoleColor);
 begin
   {$IFDEF CLI_FP_TESTING}
-  if Assigned(FOutputCapture) then
-  begin
-    FOutputCapture.Add(SanitizeTerminalText(Text));
+  if CaptureOutput(Text) then
     Exit;
-  end;
   {$ENDIF}
   TConsole.WriteErrorLn(Text, Color);
 end;
@@ -462,6 +448,18 @@ end;
 
 { Handles completion, help, version, and shell-script requests. }
 function TCLIApplication.HandleGlobalRequest: Boolean;
+
+  procedure WriteScript(const Script: TCompletionScript);
+  var
+    Line: TCompletionScriptLine;
+  begin
+    for Line in Script do
+      if Line.CaptureThroughApplication then
+        WriteOutput(Line.Text)
+      else
+        TConsole.WriteLn(Line.Text);
+  end;
+
 begin
   Result := True;
 
@@ -503,7 +501,8 @@ begin
       TConsole.WriteErrorLn('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');
       TConsole.WriteErrorLn('');
     end;
-    OutputBashCompletionScript;
+    WriteScript(RenderBashCompletionScript(FName, CommandSnapshot, FRootCommand,
+      ExtractFileName(ParamStr(0)), ParamStr(0), FDebugMode));
     Exit;
   end;
 
@@ -513,7 +512,8 @@ begin
     TConsole.WriteLn('# Then in PowerShell:');
     TConsole.WriteLn('#   . ./myapp-completion.ps1');
     TConsole.WriteLn('# To make it permanent, add the above line to your $PROFILE');
-    OutputPowerShellCompletionScript;
+    WriteScript(RenderPowerShellCompletionScript(ExtractFileName(ParamStr(0)),
+      ParamStr(0)));
     Exit;
   end;
 
@@ -751,6 +751,8 @@ var
   Flag: string;
 begin
   Result := True;
+  if FParsedParams.Count = 0 then
+    Exit;
   ValidFlags := GetValidParameterFlags;
   try
     for i := 0 to FParsedParams.Count - 1 do
@@ -782,8 +784,7 @@ begin
 
   for Param in FCurrentCommand.Parameters do
   begin
-    // Check both long and short flags
-    HasValue := GetParameterValue(Param, Value);
+    HasValue := TryGetParameterValue(Param, FParsedParams, Value);
 
     if Param.Required and not HasValue then
     begin
@@ -803,13 +804,6 @@ begin
       Exit(False);
     end;
   end;
-end;
-
-function TCLIApplication.GetParameterValue(const Param: ICommandParameter; 
-  out Value: string): Boolean;
-begin
-  Value := '';
-  Result := TryGetParameterValue(Param, FParsedParams, Value);
 end;
 
 procedure TCLIApplication.ShowHelp;
@@ -944,31 +938,4 @@ begin
 end;
 {$ENDIF}
 
-procedure TCLIApplication.OutputBashCompletionScript;
-var
-  Script: TCompletionScript;
-  Line: TCompletionScriptLine;
-begin
-  Script := RenderBashCompletionScript(FName, CommandSnapshot, FRootCommand,
-    ExtractFileName(ParamStr(0)), ParamStr(0), FDebugMode);
-  for Line in Script do
-    if Line.CaptureThroughApplication then
-      WriteOutput(Line.Text)
-    else
-      TConsole.WriteLn(Line.Text);
-end;
-
-procedure TCLIApplication.OutputPowerShellCompletionScript;
-var
-  Script: TCompletionScript;
-  Line: TCompletionScriptLine;
-begin
-  Script := RenderPowerShellCompletionScript(ExtractFileName(ParamStr(0)),
-    ParamStr(0));
-  for Line in Script do
-    if Line.CaptureThroughApplication then
-      WriteOutput(Line.Text)
-    else
-      TConsole.WriteLn(Line.Text);
-end;
 end.

@@ -7,8 +7,10 @@ interface
 uses
   Classes, SysUtils, CLI.Interfaces;
 
+function FindParameterByFlag(const Parameters: array of ICommandParameter;
+  const Flag: string): ICommandParameter; overload;
 function FindParameterByFlag(const Command: ICommand;
-  const Flag: string): ICommandParameter;
+  const Flag: string): ICommandParameter; overload;
 function SplitAllowedValues(const AllowedValues: string): TStringList;
 function TryGetParameterValue(const Param: ICommandParameter;
   const ParsedParams: TStrings; out Value: string): Boolean;
@@ -38,18 +40,23 @@ begin
   Result.DelimitedText := AllowedValues;
 end;
 
-function FindParameterByFlag(const Command: ICommand;
+function FindParameterByFlag(const Parameters: array of ICommandParameter;
   const Flag: string): ICommandParameter;
 var
   Param: ICommandParameter;
 begin
   Result := nil;
-  if not Assigned(Command) then
-    Exit;
-
-  for Param in Command.Parameters do
+  for Param in Parameters do
     if SameText(Param.LongFlag, Flag) or SameText(Param.ShortFlag, Flag) then
       Exit(Param);
+end;
+
+function FindParameterByFlag(const Command: ICommand;
+  const Flag: string): ICommandParameter;
+begin
+  if not Assigned(Command) then
+    Exit(nil);
+  Result := FindParameterByFlag(Command.Parameters, Flag);
 end;
 
 function TryGetParameterValue(const Param: ICommandParameter;
@@ -177,8 +184,9 @@ begin
     ptEnum:
       begin
         Valid := IsAllowedValue(Param.AllowedValues, Value);
-        Expected := 'one of: ' +
-          StringReplace(Param.AllowedValues, '|', ', ', [rfReplaceAll]);
+        if not Valid then
+          Expected := 'one of: ' +
+            StringReplace(Param.AllowedValues, '|', ', ', [rfReplaceAll]);
       end;
     ptDateTime:
       begin
