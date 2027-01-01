@@ -35,27 +35,61 @@ facade; see
 
 ![Select a command, read options, validate, then run Execute](images/how-it-works.svg)
 
-`TCLIApplication.ExecuteArguments` runs these steps in order:
+### Entry and command selection
 
-1. No arguments: run the root command, or show help when there is none.
-2. `HandleGlobalRequest`: help, version, and completion as the first argument.
-3. `SelectCurrentCommand`: a leading option selects the root command; otherwise
-   walk the command and subcommand names.
-4. `HandleCurrentCommandVersion`, then `HandleCurrentCommandHelp`.
-5. `ParseCommandLine`: record each option occurrence in order.
-6. `ValidateCommand`: unknown flags, required options, then value types.
-7. `FCurrentCommand.Execute`; an exception is reported and returns `1`.
+`TCLIApplication.Execute` loads the process arguments into `FArguments`,
+excluding the executable. In tests, `TestExecute` copies supplied arguments
+instead. Both call `ExecuteArguments`, which clears `FCurrentCommand` and
+`FParsedParams` and resets the one-based `FParamStartIndex` to 2.
 
-Rules worth knowing before changing the parser:
+| Input, in order of precedence | What happens |
+| --- | --- |
+| No arguments | Run the root command through `ExecuteCurrentCommand` if present. Otherwise show help and return 0. |
+| A global request in the first argument | `HandleGlobalRequest` handles help, complete help, version, completion queries or shell script output and returns control without dispatch. The application returns 0. |
+| Another leading option | `SelectCurrentCommand` selects the root and starts parsing at argument 1. Without a root, selection fails with 1. |
+| A command name | Walk the subcommand names up to the first option. Each subcommand advances the option start index. An unknown name or extra word after a leaf fails with 1. |
 
-- `ReadOption` is the only place that decides token boundaries, so version
-  detection and parsing always agree.
-- `TryGetParameterValue` scans backwards across both aliases, so the last
-  occurrence wins for validation and for commands.
-- A value that starts with `-` is consumed only when it is a negative number
-  for an integer or float option.
-- A command receives parsed values only if it implements
-  `ICommandParameterReceiver`, as `TBaseCommand` does.
+After selection, `HandleCurrentCommandVersion` runs before
+`HandleCurrentCommandHelp`. Either can end the call with 0 before validation.
+For example, `SubCommandDemo repo clone --help` shows help even though
+`--url` is required.
+
+### Parsing and dispatch
+
+`ExecuteCurrentCommand` proceeds in this order.
+
+1. `ParseCommandLine` records every option occurrence, including empty
+   values, in command-line order. A syntax error returns 1.
+2. A top-level named command with children and no selected subcommand
+   takes a shortcut. `OptionsAreKnown` rejects unknown flags with 1.
+   Otherwise the application shows command help and returns 0, skipping
+   required-value checks and dispatch. A nested `TGroupCommand` reaches
+   its own `Execute` through normal validation and shows help there.
+3. If the command implements `ICommandParameterReceiver`, the application
+   calls `SetParsedParams` **before validation**.
+4. `ValidateCommand` checks for unknown flags, then checks each parameter
+   for a required value and validates its effective value. Failure returns 1.
+5. The application returns the integer from `FCurrentCommand.Execute`.
+   An `Exception` raised by that call produces a diagnostic on stderr and
+   returns 1. The exception handler covers only the command call.
+
+### Parsed values and lifetime
+
+The application creates one `TStringList` for `FParsedParams` and frees it
+on destruction. `TBaseCommand` borrows the list. Read values during command
+execution and copy any value needed later. A subsequent call clears the same
+list even when it exits early for help or selects a different command.
+A validation failure can leave unvalidated entries in the list until then.
+
+Two shared helpers keep the behaviour consistent.
+
+- `ReadOption` determines token boundaries for version detection and parsing.
+  A separate token starting with `-` counts as a value only for a negative
+  number on an integer or float option. Only long options accept `=value`.
+- `TryGetParameterValue` searches backwards across both aliases without
+  regard to case. The last occurrence wins. An empty Boolean flag means
+  true. For other types an empty value falls back to a non-empty default
+  or counts as missing.
 
 ## Validation
 

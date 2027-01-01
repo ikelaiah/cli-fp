@@ -47,6 +47,9 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
 
 ## Development Process
 
+See the [maintenance guide](MAINTAINING.md) for review guidelines and the
+[execution flow](docs/technical-docs.md#execution-flow) for how cli-fp runs a command.
+
 1. Fork the repo and create your branch from `main`
 2. Make your changes
 3. Add tests if applicable
