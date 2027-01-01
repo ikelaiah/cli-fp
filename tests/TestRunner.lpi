@@ -51,7 +51,7 @@
             </Debugging>
           </Linking>
           <Other>
-            <CustomOptions Value="-FcUTF8"/>
+            <CustomOptions Value="-FcUTF8 -dCLI_FP_TESTING"/>
           </Other>
         </CompilerOptions>
       </Item>
@@ -80,6 +80,9 @@
             </Debugging>
             <LinkSmart Value="True"/>
           </Linking>
+          <Other>
+            <CustomOptions Value="-dCLI_FP_TESTING"/>
+          </Other>
         </CompilerOptions>
       </Item>
     </BuildModes>
@@ -101,9 +104,54 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="testcase.pas"/>
+        <Filename Value="test_application.pas"/>
         <IsPartOfProject Value="True"/>
-        <UnitName Value="TestCase"/>
+        <UnitName Value="Test_Application"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_commands.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Commands"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_parameters.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Parameters"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_parsing.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Parsing"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_help.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Help"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_terminal.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Terminal"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_support.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Support"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_completion_scripts.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Completion_Scripts"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_release_161.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Release_161"/>
+      </Unit>
+      <Unit>
+        <Filename Value="test_output.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Output"/>
       </Unit>
     </Units>
   </ProjectOptions>
@@ -118,6 +166,9 @@
       <OtherUnitFiles Value="..\src"/>
       <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
+    <Other>
+      <CustomOptions Value="-dCLI_FP_TESTING"/>
+    </Other>
   </CompilerOptions>
   <Debugging>
     <Exceptions>

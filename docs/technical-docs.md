@@ -115,7 +115,12 @@ compatibility and removed in v2.0.0.
 
 | Suite | Covers |
 | --- | --- |
-| `tests/testcase.pas` | Parser, validation, definitions, progress |
+| `tests/test_application.pas` | Application setup and registration |
+| `tests/test_commands.pas` | Command trees, root commands and dispatch |
+| `tests/test_parameters.pas` | Definitions, lookup and value validation |
+| `tests/test_parsing.pas` | Option syntax, aliases and debug redaction |
+| `tests/test_help.pas` | Help requests and examples |
+| `tests/test_terminal.pas` | Console colours, sanitising and progress |
 | `tests/test_output.pas` | Help layout and error messages |
 | `tests/test_completion_scripts.pas` | Candidates and rendered scripts |
 | `tests/test_release_161.pas` | Version flags and alias ordering |
