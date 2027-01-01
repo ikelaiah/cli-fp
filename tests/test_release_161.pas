@@ -5,7 +5,7 @@ unit Test_Release_161;
 interface
 
 uses Classes, SysUtils, fpcunit, testregistry, CLI.Interfaces,
-  CLI.Application, CLI.Command;
+  CLI.Application, Test_Support, CLI.Command;
 
 type
   TReleaseCommand = class(TBaseCommand)
@@ -37,14 +37,6 @@ type
 
 implementation
 
-function ArgsOf(const Values: array of string): TStringArray;
-var I: Integer;
-begin
-  Result := nil;
-  SetLength(Result, Length(Values));
-  for I := 0 to High(Values) do Result[I] := Values[I];
-end;
-
 function TReleaseCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   LastContext := Context;
@@ -54,7 +46,7 @@ end;
 
 procedure TRelease161Tests.CheckVersion(const Scope: Integer);
 const Flags: array[0..3] of string = ('-v', '--version', '-V', '--VeRsIoN');
-var App: TCLIApplication; Root, Named, Nested: TReleaseCommand;
+var App: TTestApplication; Root, Named, Nested: TReleaseCommand;
   Captured, Candidates: TStringList; Flag: string; Args: TStringArray;
 begin
   Root := TReleaseCommand.Create('', 'Root');
@@ -64,30 +56,30 @@ begin
   Named.AddStringParameter('-r', '--required', 'Required', True);
   Nested.AddStringParameter('-r', '--required', 'Required', True);
   Named.AddSubCommand(Nested);
-  App := TCLIApplication.Create('ReleaseFixture', '1.6.1', Root);
+  App := TTestApplication.Create('ReleaseFixture', '1.6.1', Root);
   Captured := TStringList.Create;
   try
     App.RegisterCommand(Named);
     for Flag in Flags do
     begin
       case Scope of
-        0: Args := ArgsOf([Flag]);
-        1: Args := ArgsOf(['named', Flag]);
-        else Args := ArgsOf(['named', 'nested', Flag]);
+        0: Args := [Flag];
+        1: Args := ['named', Flag];
+        else Args := ['named', 'nested', Flag];
       end;
       Captured.Clear;
       AssertEquals(Flag + ' succeeds without required parameters', 0,
-        App.TestExecuteAndCapture(Args, Captured));
+        App.RunCaptured(Args, Captured));
       AssertTrue('Application version printed',
         Pos('ReleaseFixture version 1.6.1', Captured.Text) > 0);
       case Scope of
-        0: Args := ArgsOf(['--required=value', Flag]);
-        1: Args := ArgsOf(['named', '--required=value', Flag]);
-        else Args := ArgsOf(['named', 'nested', '--required=value', Flag]);
+        0: Args := ['--required=value', Flag];
+        1: Args := ['named', '--required=value', Flag];
+        else Args := ['named', 'nested', '--required=value', Flag];
       end;
       Captured.Clear;
       AssertEquals('Version after an earlier option succeeds', 0,
-        App.TestExecuteAndCapture(Args, Captured));
+        App.RunCaptured(Args, Captured));
       AssertTrue('Version after earlier option prints application version',
         Pos('ReleaseFixture version 1.6.1', Captured.Text) > 0);
       AssertEquals('Root skipped', 0, Root.Executions);
@@ -95,16 +87,16 @@ begin
       AssertEquals('Nested skipped', 0, Nested.Executions);
     end;
     case Scope of
-      0: Args := ArgsOf(['--help']);
-      1: Args := ArgsOf(['named', '--help']);
-      else Args := ArgsOf(['named', 'nested', '--help']);
+      0: Args := ['--help'];
+      1: Args := ['named', '--help'];
+      else Args := ['named', 'nested', '--help'];
     end;
     Captured.Clear;
-    AssertEquals('Help succeeds', 0, App.TestExecuteAndCapture(Args, Captured));
+    AssertEquals('Help succeeds', 0, App.RunCaptured(Args, Captured));
     AssertTrue('Help advertises reserved short and long version aliases',
       Pos('-v, --version', Captured.Text) > 0);
     Args[High(Args)] := '-';
-    Candidates := App.TestComplete(Args);
+    Candidates := App.Complete(Args);
     try
       AssertTrue('Completion advertises short version', Candidates.IndexOf('-v') >= 0);
       AssertTrue('Completion advertises long version', Candidates.IndexOf('--version') >= 0);
@@ -120,7 +112,8 @@ procedure TRelease161Tests.VersionNested;
 begin CheckVersion(2); end;
 
 procedure TRelease161Tests.ReservedRegistration;
-const Flags: array[0..3] of string = ('-v', '-V', '--version', '--VeRsIoN');
+const Flags: array[0..7] of string = ('-v', '-V', '--version', '--VeRsIoN',
+  '-h', '-H', '--help', '--HeLp');
 var Cmd: TReleaseCommand; Flag, MessageText: string; Rejected: Boolean;
 begin
   for Flag in Flags do
@@ -132,17 +125,19 @@ begin
       try
         if Copy(Flag, 1, 2) = '--' then Cmd.AddFlag('', Flag, 'Conflict')
         else Cmd.AddFlag(Flag, '--verbose', 'Conflict');
-      except on E: Exception do begin Rejected := True; MessageText := E.Message; end; end;
+      except on E: EArgumentException do begin Rejected := True; MessageText := E.Message; end; end;
       AssertTrue(Flag + ' must be reserved', Rejected);
-      AssertTrue('Error explains version reservation',
-        Pos('version', LowerCase(MessageText)) > 0);
+      AssertTrue('Error explains flag reservation',
+        Pos('reserved', LowerCase(MessageText)) > 0);
+      AssertTrue('Error names the reserved alias', Pos(LowerCase(Flag),
+        LowerCase(MessageText)) > 0);
     finally Cmd.Free; end;
   end;
 end;
 
 procedure TRelease161Tests.VersionLookingValues;
 const Values: array[0..3] of string = ('-v', '--version', '-V', '--VERSION');
-var App: TCLIApplication; Root, Named, Parent, Nested, Cmd: TReleaseCommand;
+var App: TTestApplication; Root, Named, Parent, Nested, Cmd: TReleaseCommand;
   Captured: TStringList; Expected, Actual: string; Scope: Integer;
   Args: TStringArray;
 begin
@@ -154,7 +149,7 @@ begin
   Named.AddStringParameter('-n', '--name', 'Name', True);
   Nested.AddStringParameter('-n', '--name', 'Name', True);
   Parent.AddSubCommand(Nested);
-  App := TCLIApplication.Create('ReleaseFixture', '1.6.1', Root);
+  App := TTestApplication.Create('ReleaseFixture', '1.6.1', Root);
   Captured := TStringList.Create;
   try
     App.RegisterCommand(Named);
@@ -164,13 +159,13 @@ begin
       for Expected in Values do
       begin
         case Scope of
-          0: begin Cmd := Root; Args := ArgsOf(['--name=' + Expected]); end;
-          1: begin Cmd := Named; Args := ArgsOf(['named', '--name=' + Expected]); end;
-          else begin Cmd := Nested; Args := ArgsOf(['parent', 'nested', '--name=' + Expected]); end;
+          0: begin Cmd := Root; Args := ['--name=' + Expected]; end;
+          1: begin Cmd := Named; Args := ['named', '--name=' + Expected]; end;
+          else begin Cmd := Nested; Args := ['parent', 'nested', '--name=' + Expected]; end;
         end;
         Captured.Clear;
         AssertEquals('Value execution scope ' + IntToStr(Scope), 0,
-          App.TestExecuteAndCapture(Args, Captured));
+          App.RunCaptured(Args, Captured));
         AssertTrue('Value available scope ' + IntToStr(Scope) + ' ' + Expected,
           Cmd.LastContext.TryGetOption('--name', Actual));
         AssertEquals('Value preserved scope ' + IntToStr(Scope), Expected, Actual);
@@ -191,7 +186,7 @@ begin
   App := TCLIApplication.Create('ReleaseFixture', '1.6.1');
   try
     App.RegisterCommand(Cmd);
-    AssertEquals('Execute succeeds', 0, App.Run(ArgsOf(Args)));
+    AssertEquals('Execute succeeds', 0, App.Run(Args));
     AssertTrue(Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('Long lookup returns last occurrence', 'Bob', Value);
     AssertTrue(Cmd.LastContext.TryGetOption('-N', Value));
@@ -238,17 +233,17 @@ begin
 end;
 
 procedure TRelease161Tests.AliasPasswordRedaction;
-var App: TCLIApplication; Cmd: TReleaseCommand; Captured: TStringList; Value: string;
+var App: TTestApplication; Cmd: TReleaseCommand; Captured: TStringList; Value: string;
 begin
   Cmd := TReleaseCommand.Create('login', 'Login');
   Cmd.AddPasswordParameter('-p', '--password', 'Password', True);
-  App := TCLIApplication.Create('ReleaseFixture', '1.6.1');
+  App := TTestApplication.Create('ReleaseFixture', '1.6.1');
   Captured := TStringList.Create;
   try
     App.RegisterCommand(Cmd);
     App.DebugMode := True;
-    AssertEquals(0, App.TestExecuteAndCapture(ArgsOf(['login',
-      '--PASSWORD=first-secret', '-P', 'last-secret']), Captured));
+    AssertEquals(0, App.RunCaptured(['login',
+      '--PASSWORD=first-secret', '-P', 'last-secret'], Captured));
     AssertEquals('Earlier secret redacted', 0, Pos('first-secret', Captured.Text));
     AssertEquals('Winning secret redacted', 0, Pos('last-secret', Captured.Text));
     AssertTrue('Redaction visible', Pos('[REDACTED]', Captured.Text) > 0);

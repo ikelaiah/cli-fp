@@ -374,41 +374,41 @@ end;
 
 procedure TCommandTests.Test_10_3_VersionFlagsAtAllScopes;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TRecordingCommand;
   Output: TStringList;
   Candidates: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.5.1');
+  App := TTestApplication.Create('TestApp', '1.5.1');
   Cmd := TRecordingCommand.Create('test', 'Test command');
   Output := TStringList.Create;
   try
     App.RegisterCommand(Cmd);
 
     AssertEquals('Application-level long version should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['--version']), Output));
+      App.RunCaptured(['--version'], Output));
     AssertTrue('Application-level long version should be reported',
       Pos('TestApp version 1.5.1', Output.Text) > 0);
 
     Output.Clear;
     AssertEquals('Application-level short version should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['-v']), Output));
+      App.RunCaptured(['-v'], Output));
     AssertTrue('Application-level short version should be reported',
       Pos('TestApp version 1.5.1', Output.Text) > 0);
 
     Output.Clear;
     AssertEquals('Named-command long version should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['test', '--version']), Output));
+      App.RunCaptured(['test', '--version'], Output));
     AssertEquals('Handled named-command version must not execute', 0,
       Cmd.ExecuteCount);
 
     Output.Clear;
     AssertEquals('Named-command short version should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['test', '-v']), Output));
+      App.RunCaptured(['test', '-v'], Output));
     AssertEquals('Handled named-command short version must not execute', 0,
       Cmd.ExecuteCount);
 
-    Candidates := App.TestComplete(MakeArgs(['test', '']));
+    Candidates := App.Complete(['test', '']);
     try
       AssertTrue('Named-command completion should include --version',
         Candidates.IndexOf('--version') >= 0);

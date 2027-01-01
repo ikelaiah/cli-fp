@@ -20,6 +20,10 @@ type
     ccBrightRed, ccBrightMagenta, ccBrightYellow, ccBrightWhite
   );
 
+  { A line destination borrowed by a single invocation. }
+  TCLIWriter = procedure(const Text: string; const Color: TConsoleColor = ccWhite;
+    const UseColor: Boolean = False) of object;
+
   { TConsole - Static class for console operations
     Provides:
     - Color text output

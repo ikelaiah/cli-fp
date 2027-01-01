@@ -15,8 +15,7 @@ uses
   CLI.Parameter,    // Parameter handling and validation
   CLI.Progress,     // Progress indicators (spinner/progress bar)
   CLI.Command,      // Base command implementation
-  CLI.Console,      // Colored console output
-  CLI.Errors;       // Custom error types
+  CLI.Console;      // Colored console output
 
 type
   { TGreetCommand - A command that greets someone multiple times

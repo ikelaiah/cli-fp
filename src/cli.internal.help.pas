@@ -12,8 +12,6 @@ uses
 
 type
   TCommandArray = specialize TArray<ICommand>;
-  TCLIHelpWriter = procedure(const Text: string; const Color: TConsoleColor;
-    const UseColor: Boolean) of object;
 
   THelpRow = record
     Caption: string;
@@ -28,7 +26,7 @@ type
     FExecutableName: string;
     FRootCommand: ICommand;
     FCommands: TCommandArray;
-    FWriter: TCLIHelpWriter;
+    FWriter: TCLIWriter;
     procedure WriteLine(const Text: string = '');
     procedure WriteHeading(const Text: string);
     procedure WriteRows(const Rows: THelpRows; const RowIndent: string);
@@ -42,7 +40,7 @@ type
   public
     constructor Create(const AName, AVersion, AExecutableName: string;
       const ARootCommand: ICommand; const ACommands: TCommandArray;
-      const AWriter: TCLIHelpWriter);
+      const AWriter: TCLIWriter);
     procedure ShowGeneral;
     procedure ShowCommand(const Description: string;
       const Parameters: array of ICommandParameter;
@@ -180,7 +178,7 @@ end;
 
 constructor TCLIHelpRenderer.Create(const AName, AVersion,
   AExecutableName: string; const ARootCommand: ICommand;
-  const ACommands: TCommandArray; const AWriter: TCLIHelpWriter);
+  const ACommands: TCommandArray; const AWriter: TCLIWriter);
 begin
   inherited Create;
   FName := AName;

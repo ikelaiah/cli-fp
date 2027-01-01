@@ -20,7 +20,7 @@ For people changing cli-fp itself. To build a CLI, start with
 | `CLI.Validation` | Checks on names, flags, and command trees at registration |
 | `CLI.Console` | Colour, cursor movement, text sanitising on write |
 | `CLI.Progress` | Spinner and progress bar |
-| `CLI.Errors` | Exception types kept for 1.x source compatibility |
+| `CLI.Errors` | Optional typed exceptions for application handlers |
 | `CLI.Internal.Help` | Every help screen |
 | `CLI.Internal.Parser` | Option boundaries, version detection and ordered option parsing |
 | `CLI.Internal.ParameterValues` | Validated execution contexts, value lookup, password redaction |
@@ -130,9 +130,8 @@ false
 | `8` | Keep order | Reserved |
 
 Bash reads the directive but does not act on it. The engine offers no
-filesystem candidates. `RegisterFlagValueCompletion` and
-`RegisterPositionalCompletion` are deprecated no-ops, kept for 1.x source
-compatibility and removed in v2.0.0.
+filesystem candidates. The script renderer returns plain lines. The invocation
+sends the script to stdout and any shell configuration warning to stderr.
 
 ## Console
 
@@ -160,7 +159,14 @@ compatibility and removed in v2.0.0.
 | `tests/test_release_161.pas` | Version flags and alias ordering |
 | `tests/docs/verify-recipes.cjs` | Markdown programs and README output |
 
-Output capture exists only in builds compiled with `CLI_FP_TESTING`.
+`Run` passes two console writers to `RunWithWriters`. Each invocation borrows
+them until the call returns. The test subclass in `tests/test_support.pas`
+supplies separate recorders and exercises completion through `__complete`.
+Debug traces go to stdout even on parse errors. Diagnostics go to stderr.
+Process tests cover actual streams, including direct writes by handlers.
+
+The Linux test script enables range, overflow and heap checks. It sets
+`HEAPTRC=haltonnotreleased` so outstanding allocations fail the suite.
 
 ## Generator maintenance
 

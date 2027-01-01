@@ -49,7 +49,7 @@ type
     procedure TestReservedGeneratedClassNamesAreDisambiguated;
     procedure TestProgramFileSerializationUsesPortableSlashes;
     procedure TestPascalStringRenderingEscapesControls;
-    procedure TestVersionFlagsAreReservedAtEveryScope;
+    procedure TestBuiltInFlagsAreReservedAtEveryScope;
   end;
 
 implementation
@@ -61,9 +61,10 @@ uses
   CliFpGen.Renderer,
   CliFpGen.Manifest;
 
-procedure TCodegenTests.TestVersionFlagsAreReservedAtEveryScope;
+procedure TCodegenTests.TestBuiltInFlagsAreReservedAtEveryScope;
 const
-  Flags: array[0..3] of string = ('-v', '-V', '--version', '--VERSION');
+  Flags: array[0..7] of string = ('-v', '-V', '--version', '--VERSION',
+    '-h', '-H', '--help', '--HELP');
 var
   Spec: TProjectSpec;
   Cmd: TCommandSpec;

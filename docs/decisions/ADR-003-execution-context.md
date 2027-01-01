@@ -1,7 +1,8 @@
 # ADR-003 — Give each command invocation its own execution context
 
 **Status** Accepted for v2.0 in [#67](https://github.com/ikelaiah/cli-fp/pull/67).
-Alpha.1 implements context and dispatch. Later steps are planned.
+Alpha.1 implements context and dispatch. Alpha.2 isolates output, removes
+legacy hooks and reserves help flags. Positional slots are still planned.
 See the [1.x execution flow](https://github.com/ikelaiah/cli-fp/blob/v1.10.0/docs/technical-docs.md#execution-flow).
 
 ## Decision

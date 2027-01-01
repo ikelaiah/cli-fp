@@ -103,6 +103,10 @@ begin
     begin
       Param := Parameters[j];
 
+      if SameText(Param.ShortFlag, '-h') or SameText(Param.LongFlag, '--help') then
+        raise Exception.CreateFmt(
+          '%s: -h and --help are reserved for help requests', [CommandLabel]);
+
       if SameText(Param.ShortFlag, '-v') or SameText(Param.LongFlag, '--version') then
         raise Exception.CreateFmt(
           '%s: -v and --version are reserved for application version requests; use -d/--verbose or long-only --verbose',

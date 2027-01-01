@@ -17,7 +17,6 @@ try {
 
   fpc `
     -B `
-    -dCLI_FP_TESTING `
     "-Fu$RootDir\src" `
     "-Fu$RootDir\tests" `
     "-FE$TmpDir" `

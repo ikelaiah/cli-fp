@@ -10,7 +10,7 @@ interface
 
 uses
   Classes, SysUtils, fpcunit, testregistry,
-  CLI.Interfaces, CLI.Application, CLI.Command,
+  CLI.Interfaces, CLI.Application, Test_Support, CLI.Command,
   CLI.Internal.CompletionScripts;
 
 type
@@ -43,16 +43,6 @@ begin
   Result := 0;
 end;
 
-function MakeArgs(const Values: array of string): TStringArray;
-var
-  i: Integer;
-begin
-  Result := nil;
-  SetLength(Result, Length(Values));
-  for i := 0 to Length(Values) - 1 do
-    Result[i] := Values[i];
-end;
-
 procedure TCompletionScriptTests.AssertScriptEquals(const Name: string;
   const Expected: array of string; const Actual: TCompletionScript);
 var
@@ -61,16 +51,16 @@ begin
   AssertEquals(Name + ' line count', Length(Expected), Length(Actual));
   for i := 0 to High(Expected) do
     AssertEquals(Format('%s line %d', [Name, i + 1]), Expected[i],
-      Actual[i].Text);
+      Actual[i]);
 end;
 
 procedure TCompletionScriptTests.MixedCaseNestedCommandPreservesFlagOrder;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Parent, Child: TCompletionFixtureCommand;
   Candidates: TStringList;
 begin
-  App := TCLIApplication.Create('tool', '1.0');
+  App := TTestApplication.Create('tool', '1.0');
   try
     Parent := TCompletionFixtureCommand.Create('repo', 'Repositories');
     Child := TCompletionFixtureCommand.Create('show', 'Show details');
@@ -79,7 +69,7 @@ begin
     Parent.AddSubCommand(Child);
     App.RegisterCommand(Parent);
 
-    Candidates := App.TestComplete(MakeArgs(['REPO', 'Show', '']));
+    Candidates := App.Complete(['REPO', 'Show', '']);
     try
       AssertEquals('-n,--output,-o,--help,-h,--version,-v,:0',
         Candidates.CommaText);
@@ -95,11 +85,11 @@ end;
 procedure TCompletionScriptTests.BashTreePreservesShortOnlySpacing;
 var
   Root, Child: TCompletionFixtureCommand;
-  App: TCLIApplication;
+  App: TTestApplication;
   Script: TCompletionScript;
 begin
   Root := TCompletionFixtureCommand.Create('', 'Default');
-  App := TCLIApplication.Create('tool', '1.0', Root);
+  App := TTestApplication.Create('tool', '1.0', Root);
   try
     Root.AddStringParameter('-n', '', 'Name');
     Child := TCompletionFixtureCommand.Create('show', 'Show details');
@@ -109,9 +99,9 @@ begin
     Script := RenderBashCompletionScript('tool', [Child], Root,
       'tool', '/bin/tool', False);
     AssertEquals('tree[''__root__|params'']='' -n --help --help-complete ' +
-      '--version --completion-file --completion-file-pwsh -h -v''', Script[3].Text);
+      '--version --completion-file --completion-file-pwsh -h -v''', Script[3]);
     AssertEquals('tree[''show|params'']=''--quiet  -o --help -h --version -v''',
-      Script[5].Text);
+      Script[5]);
   finally
     App.Free;
   end;
@@ -120,16 +110,16 @@ end;
 procedure TCompletionScriptTests.Test_RootParameterCompletion;
 var
   Root: TCompletionFixtureCommand;
-  App: TCLIApplication;
+  App: TTestApplication;
   Candidates: TStringList;
 begin
   Root := TCompletionFixtureCommand.Create('', 'Default application action');
   Root.AddStringParameter('-n', '--name', 'Name to greet');
   Root.AddEnumParameter('-m', '--mode', 'Greeting mode',
     'normal|friendly|formal');
-  App := TCLIApplication.Create('TestApp', '1.3.0', Root);
+  App := TTestApplication.Create('TestApp', '1.3.0', Root);
   try
-    Candidates := App.TestComplete(MakeArgs(['--n']));
+    Candidates := App.Complete(['--n']);
     try
       AssertTrue('Root parameter name should be completed',
         Candidates.IndexOf('--name') >= 0);
@@ -137,7 +127,7 @@ begin
       Candidates.Free;
     end;
 
-    Candidates := App.TestComplete(MakeArgs(['--']));
+    Candidates := App.Complete(['--']);
     try
       AssertTrue('Root completion should retain all global options',
         Candidates.IndexOf('--completion-file') >= 0);
@@ -145,7 +135,7 @@ begin
       Candidates.Free;
     end;
 
-    Candidates := App.TestComplete(MakeArgs(['--mode', '']));
+    Candidates := App.Complete(['--mode', '']);
     try
       AssertTrue('Root enum value should be completed',
         Candidates.IndexOf('friendly') >= 0);
@@ -159,11 +149,11 @@ end;
 
 procedure TCompletionScriptTests.Test_CandidateCompletionBehaviour;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Deploy, Target: TCompletionFixtureCommand;
   Candidates: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.3.3');
+  App := TTestApplication.Create('TestApp', '1.3.3');
   Deploy := TCompletionFixtureCommand.Create('deploy', 'Deploy an application');
   Target := TCompletionFixtureCommand.Create('target', 'Manage deployment targets');
   try
@@ -173,7 +163,7 @@ begin
     Deploy.AddSubCommand(Target);
     App.RegisterCommand(Deploy);
 
-    Candidates := App.TestComplete(MakeArgs([]));
+    Candidates := App.Complete([]);
     try
       AssertTrue('Empty completion should list top-level commands',
         Candidates.IndexOf('deploy') >= 0);
@@ -181,7 +171,7 @@ begin
       Candidates.Free;
     end;
 
-    Candidates := App.TestComplete(MakeArgs(['de']));
+    Candidates := App.Complete(['de']);
     try
       AssertTrue('Command prefixes should be completed',
         Candidates.IndexOf('deploy') >= 0);
@@ -189,7 +179,7 @@ begin
       Candidates.Free;
     end;
 
-    Candidates := App.TestComplete(MakeArgs(['deploy', '--v']));
+    Candidates := App.Complete(['deploy', '--v']);
     try
       AssertTrue('Command flags should be completed',
         Candidates.IndexOf('--verbose') >= 0);
@@ -197,7 +187,7 @@ begin
       Candidates.Free;
     end;
 
-    Candidates := App.TestComplete(MakeArgs(['deploy', '--mode', '']));
+    Candidates := App.Complete(['deploy', '--mode', '']);
     try
       AssertTrue('Enum values should be completed',
         Candidates.IndexOf('safe') >= 0);
@@ -207,7 +197,7 @@ begin
       Candidates.Free;
     end;
 
-    Candidates := App.TestComplete(MakeArgs(['deploy', '']));
+    Candidates := App.Complete(['deploy', '']);
     try
       AssertTrue('Subcommands should be completed',
         Candidates.IndexOf('target') >= 0);
@@ -223,16 +213,16 @@ end;
 
 procedure TCompletionScriptTests.Test_DirectiveCompletionBehaviour;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TCompletionFixtureCommand;
   Candidates: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.4.2');
+  App := TTestApplication.Create('TestApp', '1.4.2');
   Cmd := TCompletionFixtureCommand.Create('deploy', 'Deploy an application');
   try
     App.RegisterCommand(Cmd);
 
-    Candidates := App.TestComplete(MakeArgs([]));
+    Candidates := App.Complete([]);
     try
       AssertEquals('Empty completion should finish with a directive', ':0',
         Candidates[Candidates.Count - 1]);
@@ -240,7 +230,7 @@ begin
       Candidates.Free;
     end;
 
-    Candidates := App.TestComplete(MakeArgs(['de']));
+    Candidates := App.Complete(['de']);
     try
       AssertEquals('Command-prefix completion should finish with a directive',
         ':0', Candidates[Candidates.Count - 1]);
@@ -254,15 +244,15 @@ end;
 
 procedure TCompletionScriptTests.Test_ApplicationScriptOutputContract;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Output: TStringList;
   i, HeaderCount: Integer;
 begin
-  App := TCLIApplication.Create('my app$unsafe', '1.4.2');
+  App := TTestApplication.Create('my app$unsafe', '1.4.2');
   Output := TStringList.Create;
   try
     AssertEquals('Bash script generation should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['--completion-file']), Output));
+      App.RunCaptured(['--completion-file'], Output));
     AssertTrue('Bash function names should be safe shell identifiers',
       Pos('_my_app_unsafe_completions()', Output.Text) > 0);
     AssertTrue('Bash should invoke the executable through a quoted variable',
@@ -270,7 +260,7 @@ begin
 
     Output.Clear;
     AssertEquals('PowerShell script generation should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs(['--completion-file-pwsh']), Output));
+      App.RunCaptured(['--completion-file-pwsh'], Output));
     HeaderCount := 0;
     for i := 0 to Output.Count - 1 do
       if Pos('# Usage:', Output[i]) = 1 then
@@ -287,11 +277,11 @@ end;
 
 procedure TCompletionScriptTests.Test_SingleFlagParameterCompletion;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TCompletionFixtureCommand;
   Candidates: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.5.1');
+  App := TTestApplication.Create('TestApp', '1.5.1');
   Cmd := TCompletionFixtureCommand.Create('test', 'Test command');
   try
     Cmd.AddStringParameter('-n', '', 'Short-only parameter');
@@ -299,7 +289,7 @@ begin
     Cmd.AddStringParameter('-b', '--both', 'Parameter with both flags');
     App.RegisterCommand(Cmd);
 
-    Candidates := App.TestComplete(MakeArgs(['test', '']));
+    Candidates := App.Complete(['test', '']);
     try
       AssertEquals('Completion should not emit an empty flag candidate', -1,
         Candidates.IndexOf(''));
@@ -315,7 +305,7 @@ begin
       Candidates.Free;
     end;
 
-    Candidates := App.TestComplete(MakeArgs(['test', '--']));
+    Candidates := App.Complete(['test', '--']);
     try
       AssertEquals('Flag-prefix completion should not emit an empty candidate',
         -1, Candidates.IndexOf(''));
@@ -333,11 +323,11 @@ end;
 
 procedure TCompletionScriptTests.Test_EnumCompletionMatchesValidation;
 var
-  App: TCLIApplication;
+  App: TTestApplication;
   Cmd: TCompletionFixtureCommand;
   Candidates: TStringList;
 begin
-  App := TCLIApplication.Create('TestApp', '1.5.3');
+  App := TTestApplication.Create('TestApp', '1.5.3');
   Cmd := TCompletionFixtureCommand.Create('test', 'Test command');
   try
     Cmd.AddEnumParameter('-m', '--mode', 'Mode', '"normal mode"|fast mode');
@@ -345,7 +335,7 @@ begin
     AssertEquals('Quoted enum values containing spaces should validate', 0,
       App.Run(['test', '--mode', 'normal mode']));
 
-    Candidates := App.TestComplete(MakeArgs(['test', '--mode', '']));
+    Candidates := App.Complete(['test', '--mode', '']);
     try
       AssertTrue('Completion must offer the same quoted enum value as validation',
         Candidates.IndexOf('normal mode') >= 0);
@@ -427,14 +417,6 @@ begin
       'complete -F _my_app_unsafe_completions -- ''./tool''"''"''s app.exe'''
     ], Script);
 
-    AssertFalse('Bash shebang keeps direct console routing',
-      Script[0].CaptureThroughApplication);
-    AssertTrue('Bash function declaration keeps application output routing',
-      Script[9].CaptureThroughApplication);
-    AssertTrue('Bash executable assignment keeps application output routing',
-      Script[12].CaptureThroughApplication);
-    AssertTrue('Bash completion call keeps application output routing',
-      Script[27].CaptureThroughApplication);
   finally
     SetLength(Commands, 0);
   end;
@@ -506,14 +488,6 @@ begin
     '}'
   ], Script);
 
-  AssertTrue('PowerShell preamble keeps application output routing',
-    Script[0].CaptureThroughApplication);
-  AssertFalse('PowerShell script block keeps direct console routing',
-    Script[6].CaptureThroughApplication);
-  AssertTrue('PowerShell executable assignment keeps application output routing',
-    Script[12].CaptureThroughApplication);
-  AssertTrue('PowerShell completion call keeps application output routing',
-    Script[13].CaptureThroughApplication);
 end;
 
 initialization

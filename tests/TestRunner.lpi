@@ -51,7 +51,7 @@
             </Debugging>
           </Linking>
           <Other>
-            <CustomOptions Value="-FcUTF8 -dCLI_FP_TESTING"/>
+            <CustomOptions Value="-FcUTF8"/>
           </Other>
         </CompilerOptions>
       </Item>
@@ -80,9 +80,6 @@
             </Debugging>
             <LinkSmart Value="True"/>
           </Linking>
-          <Other>
-            <CustomOptions Value="-dCLI_FP_TESTING"/>
-          </Other>
         </CompilerOptions>
       </Item>
     </BuildModes>
@@ -181,9 +178,6 @@
       <OtherUnitFiles Value="..\src"/>
       <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
-    <Other>
-      <CustomOptions Value="-dCLI_FP_TESTING"/>
-    </Other>
   </CompilerOptions>
   <Debugging>
     <Exceptions>

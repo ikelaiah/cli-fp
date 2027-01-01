@@ -198,11 +198,11 @@ end;
 procedure TParsingTests.Test_4_8_DebugOutputRedactsPasswords;
 var
   Cmd: TRecordingCommand;
-  App: TCLIApplication;
+  App: TTestApplication;
   Output: TStringList;
 begin
   Cmd := TRecordingCommand.Create('login', 'Authenticate a user');
-  App := TCLIApplication.Create('TestApp', '1.3.3');
+  App := TTestApplication.Create('TestApp', '1.3.3');
   Output := TStringList.Create;
   try
     Cmd.AddStringParameter('-u', '--user', 'User name', True);
@@ -211,9 +211,9 @@ begin
     App.DebugMode := True;
 
     AssertEquals('Separated password execution should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs([
+      App.RunCaptured([
         'login', '--user', 'visible-user', '--password', 'separated-secret'
-      ]), Output));
+      ], Output));
     AssertTrue('Debug output should retain ordinary parameter values',
       Pos('visible-user', Output.Text) > 0);
     AssertTrue('Debug output should mark a redacted password',
@@ -223,9 +223,9 @@ begin
 
     Output.Clear;
     AssertEquals('Equals-form password execution should succeed', 0,
-      App.TestExecuteAndCapture(MakeArgs([
+      App.RunCaptured([
         'login', '--user=visible-user', '--password=equals-secret'
-      ]), Output));
+      ], Output));
     AssertTrue('Equals-form password should also be marked as redacted',
       Pos('--password=[REDACTED]', Output.Text) > 0);
     AssertEquals('Equals-form password must not appear in debug output', 0,

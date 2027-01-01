@@ -159,7 +159,8 @@ does not receive options from its children. For a runnable nested example, see
 `tool --help` shows application help. `tool greet --help` shows the selected
 command. `-v`/`--version` print the application version at root, named, and
 nested scopes (`tool repo clone -v`), return 0, and skip command execution.
-These flags are reserved case-insensitively; `-V` cannot mean verbose.
+Help and version flags are reserved case-insensitively. For example, `-H`
+requests help and `-V` requests the version.
 Use `--name=--version` when that text is an option value. This intentionally
 corrects the pre-v1.6.1 named-command rejection and conflicting registrations.
 Errors go to stderr and help goes to stdout.
@@ -193,5 +194,18 @@ for a focused method pattern.
    parents that call `ShowHelp` with `TGroupCommand` and remove their overrides.
    Keep custom nested handlers on `TBaseCommand`.
 
-The first alpha covers option lookup and dispatch. Positional arguments and
-the `--` terminator are still planned.
+### Upgrading from alpha.1
+
+- Rename user options that match `-h` or `--help` in any letter case. Update
+  both command definitions and generator specs. For example, use `--host`
+  without a short alias if `-H` previously meant host.
+- Delete calls to `RegisterFlagValueCompletion` and
+  `RegisterPositionalCompletion` and remove their callback and registry
+  declarations. The methods never provided candidates. Declare Boolean or
+  enum options to use built-in value completion.
+- Remove `CLI_FP_TESTING` from build flags. Replace `TestComplete` with a
+  `__complete` request, for example `tool __complete greet --n`. Replace
+  `TestExecuteAndCapture` with process-level tests that check stdout, stderr
+  and the exit code separately. Use `App.Run` for in-process dispatch tests.
+
+Positional arguments and the `--` terminator are still planned.
