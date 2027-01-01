@@ -43,6 +43,11 @@ SOFTWARE. "/>
         <UnitName Value="CLI.Application"/>
       </Item>
       <Item>
+        <Filename Value="..\..\src\cli.internal.commands.pas"/>
+        <UnitName Value="CLI.Internal.Commands"/>
+        <AddToUsesPkgSection Value="False"/>
+      </Item>
+      <Item>
         <Filename Value="..\..\src\cli.internal.completion.pas"/>
         <UnitName Value="CLI.Internal.Completion"/>
         <AddToUsesPkgSection Value="False"/>

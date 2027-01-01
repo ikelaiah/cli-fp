@@ -24,6 +24,7 @@ For people changing cli-fp itself. To build a CLI, start with
 | `CLI.Internal.Help` | Every help screen |
 | `CLI.Internal.Parser` | Option boundaries, version detection and ordered option parsing |
 | `CLI.Internal.ParameterValues` | Value lookup, value validation, password redaction |
+| `CLI.Internal.Commands` | Command lookup, ordered names and option flags shared by dispatch and completion |
 | `CLI.Internal.Completion` | Completion candidates |
 | `CLI.Internal.CompletionScripts` | Bash and PowerShell script text |
 | `CLI.Internal.Text` | Text sanitising and typo suggestions |

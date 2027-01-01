@@ -79,7 +79,7 @@ type
       const Candidates: array of string);
 
     { Lists the names a mistyped command could have been. }
-    procedure WriteAvailable(const Kind: string; const Commands: array of ICommand);
+    procedure WriteAvailable(const Kind: string; const Names: array of string);
 
     { Points to the help screen that explains the selected command. }
     procedure WriteHelpHint;
@@ -246,18 +246,7 @@ implementation
 
 uses
   StrUtils, CLI.Internal.Parser, CLI.Internal.ParameterValues, CLI.Internal.Completion,
-  CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
-
-{ Returns the names of Commands, in order. }
-function CommandNames(const Commands: array of ICommand): TStringArray;
-var
-  i: Integer;
-begin
-  Result := nil;
-  SetLength(Result, Length(Commands));
-  for i := 0 to High(Commands) do
-    Result[i] := Commands[i].Name;
-end;
+  CLI.Internal.Commands, CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
 
 constructor TCLIApplication.Create(const AName, AVersion: string;
   const ARootCommand: ICommand);
@@ -361,11 +350,10 @@ begin
 end;
 
 procedure TCLIApplication.WriteAvailable(const Kind: string;
-  const Commands: array of ICommand);
+  const Names: array of string);
 begin
-  if Length(Commands) > 0 then
-    WriteErrorOutput('Available ' + Kind + ': ' +
-      string.Join(', ', CommandNames(Commands)));
+  if Length(Names) > 0 then
+    WriteErrorOutput('Available ' + Kind + ': ' + string.Join(', ', Names));
 end;
 
 procedure TCLIApplication.WriteHelpHint;
@@ -523,7 +511,9 @@ end;
 function TCLIApplication.SelectCurrentCommand: Boolean;
 var
   CmdName, SubCmdName: string;
-  CurrentCmd, SubCmd, Cmd: ICommand;
+  SubCmd: ICommand;
+  Children: specialize TArray<ICommand>;
+  Names: specialize TArray<string>;
   i: Integer;
 begin
   Result := False;
@@ -534,7 +524,7 @@ begin
     if not Assigned(FRootCommand) then
     begin
       WriteError('No command specified');
-      WriteAvailable('commands', CommandSnapshot);
+      WriteAvailable('commands', CommandNames(CommandSnapshot));
       WriteHelpHint;
       Exit;
     end;
@@ -543,51 +533,45 @@ begin
     Exit(True);
   end;
 
-  CurrentCmd := FindCommand(CmdName);
-  if not Assigned(CurrentCmd) then
+  FCurrentCommand := FindCommand(CmdName);
+  if not Assigned(FCurrentCommand) then
   begin
     if FCommands.Count = 0 then
       WriteError('Unexpected positional argument "' + CmdName + '"')
     else
     begin
       WriteError('Unknown command "' + CmdName + '"');
-      WriteSuggestion(CmdName, CommandNames(CommandSnapshot));
-      WriteAvailable('commands', CommandSnapshot);
+      Names := CommandNames(CommandSnapshot);
+      WriteSuggestion(CmdName, Names);
+      WriteAvailable('commands', Names);
     end;
     WriteHelpHint;
     Exit;
   end;
 
-  FCurrentCommand := CurrentCmd;
   i := 2;
   while (i <= ArgumentCount) and not StartsStr('-', ArgumentAt(i)) do
   begin
     SubCmdName := ArgumentAt(i);
-    if Length(CurrentCmd.SubCommands) = 0 then
+    Children := FCurrentCommand.SubCommands;
+    if Length(Children) = 0 then
     begin
       WriteError('Unexpected positional argument "' + SubCmdName + '"');
       WriteHelpHint;
       Exit;
     end;
-    SubCmd := nil;
-    for Cmd in CurrentCmd.SubCommands do
-      if SameText(Cmd.Name, SubCmdName) then
-      begin
-        SubCmd := Cmd;
-        Break;
-      end;
-
+    SubCmd := FindCommandByName(Children, SubCmdName);
     if not Assigned(SubCmd) then
     begin
       WriteError('Unknown subcommand "' + SubCmdName + '" for ' +
         CurrentCommandPath);
-      WriteSuggestion(SubCmdName, CommandNames(CurrentCmd.SubCommands));
-      WriteAvailable('subcommands', CurrentCmd.SubCommands);
+      Names := CommandNames(Children);
+      WriteSuggestion(SubCmdName, Names);
+      WriteAvailable('subcommands', Names);
       WriteHelpHint;
       Exit;
     end;
 
-    CurrentCmd := SubCmd;
     FCurrentCommand := SubCmd;
     Inc(FParamStartIndex);
     Inc(i);
@@ -722,26 +706,10 @@ begin
 end;
 
 function TCLIApplication.GetValidParameterFlags: TStringList;
-var
-  Param: ICommandParameter;
 begin
   Result := TStringList.Create;
   Result.CaseSensitive := False;
-  
-  // Add command-specific parameter flags
-  for Param in FCurrentCommand.Parameters do
-  begin
-    if Param.LongFlag <> '' then
-      Result.Add(Param.LongFlag);
-    if Param.ShortFlag <> '' then
-      Result.Add(Param.ShortFlag);
-  end;
-  
-  // Add global flags
-  Result.Add('--help');
-  Result.Add('-h');
-  Result.Add('--version');
-  Result.Add('-v');
+  AddOptionFlags(Result, FCurrentCommand, CommandFlags);
 end;
 
 function TCLIApplication.OptionsAreKnown: Boolean;

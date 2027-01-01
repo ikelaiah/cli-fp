@@ -9,28 +9,21 @@ uses
 
 function CompleteCLI(const Tokens: array of string;
   const RootCommand: ICommand;
-  const Commands: array of ICommand): TStringList;
+  const Commands: specialize TArray<ICommand>): TStringList;
 
 implementation
 
 uses
-  SysUtils, StrUtils, CLI.Internal.ParameterValues;
+  SysUtils, StrUtils, CLI.Internal.Commands, CLI.Internal.ParameterValues;
 
 const
   CD_NOFILE = 4;
 
 type
-  TCommandArray = specialize TArray<ICommand>;
-
   TCLICompletionEngine = class
   private
     FRootCommand: ICommand;
-    FCommands: TCommandArray;
-    function FindCommand(const Name: string): ICommand;
-    procedure AddGlobalFlags(const Suggestions: TStrings;
-      const Prefix: string; const AtRoot: Boolean);
-    procedure AddCommandFlags(const Suggestions: TStrings;
-      const Command: ICommand; const Prefix: string);
+    FCommands: specialize TArray<ICommand>;
     procedure AddParameterValues(const Suggestions: TStrings;
       const Param: ICommandParameter; var Directive: Integer);
     function ResolveCommand(const Tokens: array of string;
@@ -43,70 +36,17 @@ type
       const Suggestions: TStrings; var Directive: Integer);
   public
     constructor Create(const RootCommand: ICommand;
-      const Commands: array of ICommand);
+      const Commands: specialize TArray<ICommand>);
     function Complete(const Tokens: array of string): TStringList;
   end;
 
 constructor TCLICompletionEngine.Create(const RootCommand: ICommand;
-  const Commands: array of ICommand);
-var
-  i: Integer;
+  const Commands: specialize TArray<ICommand>);
 begin
   inherited Create;
   FRootCommand := RootCommand;
-  SetLength(FCommands, Length(Commands));
-  for i := 0 to Length(Commands) - 1 do
-    FCommands[i] := Commands[i];
-end;
-
-function TCLICompletionEngine.FindCommand(const Name: string): ICommand;
-var
-  Command: ICommand;
-begin
-  Result := nil;
-  for Command in FCommands do
-    if SameText(Command.Name, Name) then
-      Exit(Command);
-end;
-
-procedure TCLICompletionEngine.AddGlobalFlags(const Suggestions: TStrings;
-  const Prefix: string; const AtRoot: Boolean);
-const
-  RootFlags: array[0..6] of string = ('--help', '--help-complete',
-    '--version', '--completion-file', '--completion-file-pwsh', '-h', '-v');
-  CommandFlags: array[0..3] of string = ('--help', '-h', '--version', '-v');
-
-  procedure AddMatches(const Flags: array of string);
-  var
-    Flag: string;
-  begin
-    for Flag in Flags do
-      if StartsText(Prefix, Flag) then
-        Suggestions.Add(Flag);
-  end;
-
-begin
-  if AtRoot then
-    AddMatches(RootFlags)
-  else
-    AddMatches(CommandFlags);
-end;
-
-procedure TCLICompletionEngine.AddCommandFlags(const Suggestions: TStrings;
-  const Command: ICommand; const Prefix: string);
-var
-  Param: ICommandParameter;
-begin
-  for Param in Command.Parameters do
-  begin
-    if (Param.LongFlag <> '') and
-      StartsStr(LowerCase(Prefix), LowerCase(Param.LongFlag)) then
-      Suggestions.Add(Param.LongFlag);
-    if (Param.ShortFlag <> '') and
-      StartsStr(LowerCase(Prefix), LowerCase(Param.ShortFlag)) then
-      Suggestions.Add(Param.ShortFlag);
-  end;
-  AddGlobalFlags(Suggestions, Prefix, Command = FRootCommand);
+  // The application already supplied a snapshot. Keep it read-only.
+  FCommands := Commands;
 end;
 
 procedure TCLICompletionEngine.AddParameterValues(const Suggestions: TStrings;
@@ -140,7 +80,7 @@ end;
 function TCLICompletionEngine.ResolveCommand(const Tokens: array of string;
   out Command: ICommand; out ParameterIndex: Integer): Boolean;
 var
-  Candidate, SubCommand: ICommand;
+  SubCommand: ICommand;
 begin
   if StartsStr('-', Tokens[0]) then
   begin
@@ -149,7 +89,7 @@ begin
   end
   else
   begin
-    Command := FindCommand(Tokens[0]);
+    Command := FindCommandByName(FCommands, Tokens[0]);
     ParameterIndex := 1;
   end;
 
@@ -160,13 +100,7 @@ begin
   while (ParameterIndex < Length(Tokens)) and
     not StartsStr('-', Tokens[ParameterIndex]) do
   begin
-    SubCommand := nil;
-    for Candidate in Command.SubCommands do
-      if SameText(Candidate.Name, Tokens[ParameterIndex]) then
-      begin
-        SubCommand := Candidate;
-        Break;
-      end;
+    SubCommand := FindCommandByName(Command.SubCommands, Tokens[ParameterIndex]);
     if not Assigned(SubCommand) then
       Break;
     Command := SubCommand;
@@ -186,8 +120,10 @@ begin
   if Assigned(Param) and
     (Param.ParamType in [ptBoolean, ptEnum]) then
     AddParameterValues(Suggestions, Param, Directive)
+  else if Command = FRootCommand then
+    AddOptionFlags(Suggestions, Command, RootFlags, Current)
   else
-    AddCommandFlags(Suggestions, Command, Current);
+    AddOptionFlags(Suggestions, Command, CommandFlags, Current);
 end;
 
 procedure TCLICompletionEngine.CompleteValueOrPosition(
@@ -224,17 +160,7 @@ begin
     Exit;
   for SubCommand in Command.SubCommands do
     Suggestions.Add(SubCommand.Name);
-  for Param in Command.Parameters do
-  begin
-    if Param.LongFlag <> '' then
-      Suggestions.Add(Param.LongFlag);
-    if Param.ShortFlag <> '' then
-      Suggestions.Add(Param.ShortFlag);
-  end;
-  Suggestions.Add('--help');
-  Suggestions.Add('-h');
-  Suggestions.Add('--version');
-  Suggestions.Add('-v');
+  AddOptionFlags(Suggestions, Command, CommandFlags);
 end;
 
 function TCLICompletionEngine.Complete(
@@ -259,7 +185,7 @@ begin
 
   if StartsStr('-', Tokens[0]) and not Assigned(FRootCommand) then
   begin
-    AddGlobalFlags(Result, Tokens[0], True);
+    AddOptionFlags(Result, nil, RootFlags, Tokens[0]);
     Result.Add(':' + IntToStr(Directive));
     Exit;
   end;
@@ -285,7 +211,7 @@ end;
 
 function CompleteCLI(const Tokens: array of string;
   const RootCommand: ICommand;
-  const Commands: array of ICommand): TStringList;
+  const Commands: specialize TArray<ICommand>): TStringList;
 var
   Engine: TCLICompletionEngine;
 begin
