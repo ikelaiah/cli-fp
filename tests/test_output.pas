@@ -302,7 +302,7 @@ begin
   FApp := TTestApplication.Create('Tool', '1.0.0',
     TSilentCommand.Create('', 'Default action'));
   AssertEquals(1, RunTool(['Ada']));
-  AssertShows('Error: Unexpected positional argument "Ada"');
+  AssertShows('Error: Unexpected positional argument at position 1');
   AssertHides('Commands:');
   AssertHides('Ada --help');
 end;

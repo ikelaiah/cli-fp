@@ -6,9 +6,9 @@ Current boundaries, verified against the source and tests.
 
 ## Command model
 
-- Positional arguments are not supported.
-- The `--` option terminator is not supported because positional arguments are
-  not supported yet.
+- [Positional arguments](commands.md#positional-arguments) are limited to roots
+  and leaves. Only the last argument can repeat. After `--`, every word is
+  literal, including flags and built-in requests.
 - Root-command options belong only to the root action. Named commands and
   subcommands do not inherit them.
 - The framework has no persistent/global option model across a command tree.

@@ -82,6 +82,9 @@ to `Run`. For embedded use, call `App.Run(['greet', '--name=Ada'])` directly.
 constructor Create(const AName, ADescription: string);
 function Execute(const Context: IExecutionContext): Integer; virtual; abstract;
 procedure AddSubCommand(const Command: ICommand);
+procedure AddArgument(const Name, Description: string;
+  ParamType: TParameterType = ptString; Required: Boolean = True;
+  Variadic: Boolean = False; const AllowedValues: string = '');
 ```
 
 Subclass `TBaseCommand`, override `Execute`, register options during setup,
@@ -96,8 +99,10 @@ function ArgumentAt(Index: Integer): string;
 ```
 
 Each dispatch receives a read-only snapshot. It remains valid after the
-application is freed. Retaining it also retains any passwords. In alpha.2
-the argument count is zero and every index raises `ERangeError`.
+application is freed. Retaining it also retains any passwords. `ArgumentCount`
+counts supplied positional values in order. `ArgumentAt` takes a zero-based
+index and raises `ERangeError` outside that range. See the
+[copy example](commands.md#positional-arguments).
 
 `Context.TryGetOption` accepts either registered flag and returns a string.
 Lookup is case-insensitive and uses the last occurrence across both aliases.
@@ -192,7 +197,11 @@ function Execute(const Context: IExecutionContext): Integer;
 ```
 
 Direct implementations receive the same context as `TBaseCommand` descendants.
-Return `nil` from `GetArguments` until positional slots are supported.
+Return a snapshot of the ordered `TArgumentSpec` records from `GetArguments`,
+or `nil` for no slots. Each field matches an `AddArgument` parameter.
+Names must be non-empty and unique ignoring case. Required slots precede
+optional ones. Only the last slot can be variadic. Supply a non-empty
+pipe-separated `AllowedValues` list only for `ptEnum`.
 
 ## Terminal output
 
@@ -256,8 +265,7 @@ When it is the first argument, `--completion-file` prints a Bash script and
 Definitions are validated when commands are registered or parameters are
 added. Invalid names, flags, duplicate siblings/options, nil commands, and
 command-tree cycles raise developer-facing exceptions. The parser rejects
-unexpected positional arguments with exit code `1`; it does not implement the
-`--` terminator in alpha.2.
+missing, invalid or excess positional arguments with exit code `1`.
 
 ## Supporting validation
 

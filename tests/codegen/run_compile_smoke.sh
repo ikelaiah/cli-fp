@@ -42,4 +42,14 @@ if find "$ROOT_DIR/src" -maxdepth 1 -type f \
   exit 1
 fi
 
+exe="$TMP_DIR/project/build/GoldenDemo"
+"$exe" -- --help | grep -q 'TODO: Implement the root command'
+"$exe" greet --help | grep -Fq 'greet [options] <language>'
+"$exe" greet fr | grep -q 'TODO: Implement command'
+"$exe" __complete greet e | grep -Fxq en
+if "$exe" greet invalid 2>/dev/null; then
+  echo "Generated CLI accepted an invalid positional choice"
+  exit 1
+fi
+
 echo "Compile smoke test passed"

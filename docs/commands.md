@@ -173,6 +173,74 @@ through its interfaces, so do not manually free them.
 See [How do I return a non-zero exit code?](how-to.md#how-do-i-return-a-non-zero-exit-code)
 for a focused method pattern.
 
+## Positional arguments
+
+Declare arguments in input order on a root or a leaf command. This example
+prints a copy plan. It leaves the files untouched.
+
+```pascal
+uses
+  SysUtils, CLI.Interfaces, CLI.Command;
+
+type
+  TCopyCommand = class(TBaseCommand)
+  public
+    function Execute(const Context: IExecutionContext): Integer; override;
+  end;
+
+function TCopyCommand.Execute(const Context: IExecutionContext): Integer;
+var
+  Quiet: string;
+begin
+  Context.TryGetOption('--quiet', Quiet);
+  if not SameText(Quiet, 'true') then
+    WriteLn(Context.ArgumentAt(0), ' -> ', Context.ArgumentAt(1));
+  Result := 0;
+end;
+```
+
+Add `CLI.Application` to the program's uses list and register the command.
+
+```pascal
+var
+  App: ICLIApplication;
+  Cmd: TCopyCommand;
+begin
+  App := CreateCLIApplication('tool', '1.0.0');
+  Cmd := TCopyCommand.Create('copy', 'Preview a copy');
+  Cmd.AddArgument('source', 'File to copy', ptPath);
+  Cmd.AddArgument('target', 'Destination', ptPath);
+  Cmd.AddFlag('-q', '--quiet', 'Suppress output');
+  App.RegisterCommand(Cmd);
+  Halt(App.Execute);
+end.
+```
+
+| Invocation | Result |
+| --- | --- |
+| `tool copy a b` | Prints `a -> b` |
+| `tool copy a -q b` | Quiet mode, no output |
+| `tool copy --quiet false b` | Quiet mode, with `false` as the source |
+| `tool copy --quiet=false a b` | Prints `a -> b` |
+| `tool copy -- --help --` | Prints `--help -> --` |
+| `tool copy a` | Missing target, exit code 1 |
+
+The first standalone `--` ends command, option, help and version recognition.
+Every following token is literal. Use it before a negative positional number
+or a filename beginning with a dash. Use `--name=--` for an option value of
+`--`. A non-Boolean option takes the next plain word, even if that leaves
+a required argument missing.
+
+A root-only program accepts a leading word. If you also registered named
+commands, that word must name a command. Use `tool -- word` to pass it to
+the root. A parent with subcommands cannot declare positional arguments.
+
+Arguments are required by default. Use `Cmd.AddArgument('file', 'Inputs',
+ptPath, False, True)` for zero or more files at the end. Use `True, True`
+for one or more. Optional arguments consume values from left to right.
+Each variadic value occupies its own index. Iterate from zero through
+`Context.ArgumentCount - 1`. An explicit empty string counts as one value.
+
 ## Migrating from 1.x
 
 1. Import `CLI.Interfaces` wherever you declare a handler. Change both its
@@ -183,7 +251,7 @@ for a focused method pattern.
    `Context.TryGetOption('--name', Value)`. Remove `ICommandParameterReceiver`
    and `SetParsedParams`. Direct `ICommand` implementations also need
    `function GetArguments: specialize TArray<TArgumentSpec>` returning `nil`
-   in this alpha. Rebuild all units together because interface IDs changed.
+   for commands without positional arguments. Rebuild all units together because interface IDs changed.
 3. Replace `TestExecute` and manual validation using `TestValidateCommand`
    with calls such as `App.Run(['greet', '--name=Ada'])`. Omit the executable.
    Assert the exit code and handler results. The application no longer exposes
@@ -207,5 +275,3 @@ for a focused method pattern.
   `__complete` request, for example `tool __complete greet --n`. Replace
   `TestExecuteAndCapture` with process-level tests that check stdout, stderr
   and the exit code separately. Use `App.Run` for in-process dispatch tests.
-
-Positional arguments and the `--` terminator are still planned.

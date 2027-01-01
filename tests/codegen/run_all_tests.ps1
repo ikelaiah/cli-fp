@@ -98,6 +98,12 @@ try {
   $RootOutput = (& $GoldenExe --root-name Gus) | Out-String
   Assert-True ($RootOutput -match "TODO: Implement the root command") "Generated root command did not execute"
   & $GoldenExe repo | Out-Null
+  $Usage = (& $GoldenExe greet --help) | Out-String
+  Assert-True ($Usage.Contains("greet [options] <language>")) "Missing argument in generated help"
+  $Candidates = & $GoldenExe __complete greet e
+  Assert-True ($Candidates -contains "en") "Missing enum completion"
+  & $GoldenExe greet fr | Out-Null
+  Assert-True ($LASTEXITCODE -eq 0) "Generated CLI rejected a valid argument"
 
   Write-Host "Compile smoke test passed"
 

@@ -24,7 +24,7 @@ begin
 end;
 
 function LoadParameterSpec(const ParamObj: TJSONObject;
-  const Location: string): TParameterSpec;
+  const Location: string; IsArgument: Boolean): TParameterSpec;
 var
   ParamKind: TParameterKind;
 begin
@@ -36,7 +36,12 @@ begin
     if not TryParseParameterKind(ParamObj.Get('kind', 'string'), ParamKind) then
       raise Exception.CreateFmt('Invalid parameter kind in %s', [Location]);
     Result.Kind := ParamKind;
-    Result.Required := ParamObj.Get('required', False);
+    Result.Required := ParamObj.Get('required', IsArgument);
+    if IsArgument then
+    begin
+      Result.Name := ParamObj.Get('name', '');
+      Result.Variadic := ParamObj.Get('variadic', False);
+    end;
     Result.DefaultValue := ParamObj.Get('default', '');
     Result.AllowedValues := ParamObj.Get('allowedValues', '');
   except
@@ -47,7 +52,7 @@ begin
 end;
 
 procedure LoadParameters(const OwnerObj: TJSONObject;
-  const Location: string; const Parameters: TParameterSpecList);
+  const Location, Key: string; const Parameters: TParameterSpecList);
 var
   ParamArray: TJSONArray;
   ParamObj: TJSONObject;
@@ -55,21 +60,21 @@ var
   ParamLocation: string;
   j: Integer;
 begin
-  if OwnerObj.Find('parameters') = nil then
+  if OwnerObj.Find(Key) = nil then
     Exit;
-  if not (OwnerObj.Find('parameters') is TJSONArray) then
-    raise Exception.CreateFmt('Invalid spec: %s.parameters must be an array',
-      [Location]);
+  if not (OwnerObj.Find(Key) is TJSONArray) then
+    raise Exception.CreateFmt('Invalid spec: %s.%s must be an array',
+      [Location, Key]);
 
-  ParamArray := TJSONArray(OwnerObj.Find('parameters'));
+  ParamArray := TJSONArray(OwnerObj.Find(Key));
   for j := 0 to ParamArray.Count - 1 do
   begin
-    ParamLocation := Format('%s.parameters[%d]', [Location, j]);
+    ParamLocation := Format('%s.%s[%d]', [Location, Key, j]);
     if not (ParamArray.Items[j] is TJSONObject) then
       raise Exception.CreateFmt('Invalid spec: %s must be an object',
         [ParamLocation]);
     ParamObj := TJSONObject(ParamArray.Items[j]);
-    Param := LoadParameterSpec(ParamObj, ParamLocation);
+    Param := LoadParameterSpec(ParamObj, ParamLocation, Key = 'arguments');
     try
       // Parameters is owning; clear the local only after Add succeeds.
       Parameters.Add(Param);
@@ -80,6 +85,12 @@ begin
   end;
 end;
 
+procedure LoadInputs(Owner: TJSONObject; const Location: string; Cmd: TCommandSpec);
+begin
+  LoadParameters(Owner, Location, 'parameters', Cmd.Parameters);
+  LoadParameters(Owner, Location, 'arguments', Cmd.Arguments);
+end;
+
 function LoadCommandSpec(const CmdObj: TJSONObject;
   const CommandIndex: Integer): TCommandSpec;
 begin
@@ -88,8 +99,7 @@ begin
     Result.Name := CmdObj.Get('name', '');
     Result.Description := CmdObj.Get('description', '');
     Result.ParentPath := CmdObj.Get('parent', '');
-    LoadParameters(CmdObj, Format('commands[%d]', [CommandIndex]),
-      Result.Parameters);
+    LoadInputs(CmdObj, Format('commands[%d]', [CommandIndex]), Result);
   except
     Result.Free;
     Result := nil;
@@ -141,8 +151,7 @@ begin
         Result.HasRootCommand := True;
         Result.RootCommand.Description :=
           RootCommandObj.Get('description', '');
-        LoadParameters(RootCommandObj, 'rootCommand',
-          Result.RootCommand.Parameters);
+        LoadInputs(RootCommandObj, 'rootCommand', Result.RootCommand);
       end;
 
       if RootObj.Find('commands') <> nil then
@@ -174,14 +183,49 @@ begin
   end;
 end;
 
+procedure SaveInputs(Owner: TJSONObject; Cmd: TCommandSpec);
+
+  procedure SaveList(const Key: string; Items: TParameterSpecList);
+  var
+    Arr: TJSONArray;
+    Obj: TJSONObject;
+    Param: TParameterSpec;
+  begin
+    Arr := TJSONArray.Create;
+    Owner.Add(Key, Arr);
+    for Param in Items do
+    begin
+      Obj := TJSONObject.Create;
+      Arr.Add(Obj);
+      Obj.Add('kind', ParameterKindToString(Param.Kind));
+      if Key = 'arguments' then
+      begin
+        Obj.Add('name', Param.Name);
+        Obj.Add('variadic', Param.Variadic);
+      end
+      else
+      begin
+        Obj.Add('short', Param.ShortFlag);
+        Obj.Add('long', Param.LongFlag);
+      end;
+      Obj.Add('description', Param.Description);
+      Obj.Add('required', Param.Required);
+      if Key = 'parameters' then Obj.Add('default', Param.DefaultValue);
+      Obj.Add('allowedValues', Param.AllowedValues);
+    end;
+  end;
+
+begin
+  SaveList('parameters', Cmd.Parameters);
+  if Cmd.Arguments.Count > 0 then SaveList('arguments', Cmd.Arguments);
+end;
+
 procedure SaveProjectSpec(const Spec: TProjectSpec; const SpecFile: string; const Options: TWriteOptions);
 var
-  RootObj, AppObj, RootCommandObj, CmdObj, ParamObj: TJSONObject;
-  CmdArray, ParamArray: TJSONArray;
+  RootObj, AppObj, RootCommandObj, CmdObj: TJSONObject;
+  CmdArray: TJSONArray;
   i: Integer;
-  j: Integer;
   Cmd: TCommandSpec;
-  Param: TParameterSpec;
 begin
   RootObj := TJSONObject.Create;
   try
@@ -197,21 +241,7 @@ begin
     begin
       RootCommandObj := TJSONObject.Create;
       RootCommandObj.Add('description', Spec.RootCommand.Description);
-      ParamArray := TJSONArray.Create;
-      for j := 0 to Spec.RootCommand.Parameters.Count - 1 do
-      begin
-        Param := Spec.RootCommand.Parameters[j];
-        ParamObj := TJSONObject.Create;
-        ParamObj.Add('kind', ParameterKindToString(Param.Kind));
-        ParamObj.Add('short', Param.ShortFlag);
-        ParamObj.Add('long', Param.LongFlag);
-        ParamObj.Add('description', Param.Description);
-        ParamObj.Add('required', Param.Required);
-        ParamObj.Add('default', Param.DefaultValue);
-        ParamObj.Add('allowedValues', Param.AllowedValues);
-        ParamArray.Add(ParamObj);
-      end;
-      RootCommandObj.Add('parameters', ParamArray);
+      SaveInputs(RootCommandObj, Spec.RootCommand);
       RootObj.Add('rootCommand', RootCommandObj);
     end;
 
@@ -227,21 +257,7 @@ begin
       else
         CmdObj.Add('parent', '');
 
-      ParamArray := TJSONArray.Create;
-      for j := 0 to Cmd.Parameters.Count - 1 do
-      begin
-        Param := Cmd.Parameters[j];
-        ParamObj := TJSONObject.Create;
-        ParamObj.Add('kind', ParameterKindToString(Param.Kind));
-        ParamObj.Add('short', Param.ShortFlag);
-        ParamObj.Add('long', Param.LongFlag);
-        ParamObj.Add('description', Param.Description);
-        ParamObj.Add('required', Param.Required);
-        ParamObj.Add('default', Param.DefaultValue);
-        ParamObj.Add('allowedValues', Param.AllowedValues);
-        ParamArray.Add(ParamObj);
-      end;
-      CmdObj.Add('parameters', ParamArray);
+      SaveInputs(CmdObj, Cmd);
       CmdArray.Add(CmdObj);
     end;
     RootObj.Add('commands', CmdArray);

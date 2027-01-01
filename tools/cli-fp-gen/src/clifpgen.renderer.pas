@@ -209,10 +209,28 @@ function RenderRegistryUnit(const Spec: TProjectSpec): string;
 var
   Lines, SortedCmds, UsesUnits: TStringList;
   i: Integer;
-  j: Integer;
   Cmd: TCommandSpec;
   VarName, ParentVar: string;
   Path: string;
+
+  procedure RegisterInputs(const Target: string; Command: TCommandSpec);
+  var
+    Param: TParameterSpec;
+    Kind: string;
+  begin
+    for Param in Command.Parameters do
+      Lines.Add('  ' + RenderParameterCall(Target, Param));
+    for Param in Command.Arguments do
+    begin
+      Kind := ParameterKindToString(Param.Kind);
+      Kind[1] := UpCase(Kind[1]);
+      Lines.Add(Format('  %s.AddArgument(%s, %s, pt%s, %s, %s, %s);',
+        [Target, PascalStringLiteral(Param.Name), PascalStringLiteral(Param.Description),
+         Kind, PascalBoolLiteral(Param.Required), PascalBoolLiteral(Param.Variadic),
+         PascalStringLiteral(Param.AllowedValues)]));
+    end;
+  end;
+
 begin
   Lines := TStringList.Create;
   SortedCmds := BuildSortedCommands(Spec);
@@ -266,9 +284,7 @@ begin
         MakeRootCommandUnitName(Spec.AppName) + '.TRootCommand.Create;');
       Lines.Add('  RootCommand.UpdateDescription(' +
         PascalStringLiteral(Spec.RootCommand.Description) + ');');
-      for j := 0 to Spec.RootCommand.Parameters.Count - 1 do
-        Lines.Add('  ' + RenderParameterCall('RootCommand',
-          Spec.RootCommand.Parameters[j]));
+      RegisterInputs('RootCommand', Spec.RootCommand);
       Lines.Add('  Result := RootCommand;');
       Lines.Add('end;');
       Lines.Add('');
@@ -294,8 +310,7 @@ begin
       VarName := MakeCommandVarName(Path);
       Lines.Add('  ' + VarName + ' := ' + MakeCommandClassName(Path) + '.Create;');
       Lines.Add('  ' + VarName + '.UpdateDescription(' + PascalStringLiteral(Cmd.Description) + ');');
-      for j := 0 to Cmd.Parameters.Count - 1 do
-        Lines.Add('  ' + RenderParameterCall(VarName, Cmd.Parameters[j]));
+      RegisterInputs(VarName, Cmd);
       if Trim(Cmd.ParentPath) = '' then
         Lines.Add('  App.RegisterCommand(' + VarName + ');')
       else

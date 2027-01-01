@@ -31,6 +31,8 @@ type
     procedure TestNonObjectParameterReportsItsLocation;
     procedure TestMalformedParameterDoesNotLeakOwnedSpecs;
     procedure TestRootCommandSpecRoundTrips;
+    procedure TestArgumentDefinitions;
+    procedure TestMalformedArguments;
     procedure TestShortOnlyParameterIsAccepted;
     procedure TestLongOnlyParameterIsAccepted;
     procedure TestShortAndLongParameterIsAccepted;
@@ -340,6 +342,52 @@ begin
   end;
 end;
 
+procedure TCodegenTests.TestMalformedArguments;
+begin
+  AssertSpecLoadFails('{"app":{},"rootCommand":{"arguments":{}}}', 'rootCommand.arguments');
+  AssertSpecLoadFails('{"app":{},"commands":[{"arguments":[1]}]}', 'commands[0].arguments[0]');
+end;
+
+procedure TCodegenTests.TestArgumentDefinitions;
+var
+  Spec: TProjectSpec;
+  Cmd: TCommandSpec;
+  First, Last: TParameterSpec;
+begin
+  Spec := NewValidSpec;
+  try
+    Cmd := AddCommand(Spec, 'run');
+    First := TParameterSpec.Create;
+    Cmd.Arguments.Add(First);
+    AssertValidationFails(Spec, 'empty argument');
+    First.Name := 'mode';
+    First.Kind := pkFlag;
+    AssertValidationFails(Spec, 'flags');
+    First.Kind := pkEnum;
+    AssertValidationFails(Spec, 'choices');
+    First.AllowedValues := 'a|b';
+    Last := TParameterSpec.Create;
+    Cmd.Arguments.Add(Last);
+    Last.Name := 'MODE';
+    AssertValidationFails(Spec, 'duplicate argument');
+    Last.Name := 'target';
+    Last.Required := True;
+    AssertValidationFails(Spec, 'required argument');
+    First.Required := True;
+    First.Variadic := True;
+    AssertValidationFails(Spec, 'variadic');
+    First.Variadic := False;
+    Last.AllowedValues := 'a|b';
+    AssertValidationFails(Spec, 'only enum');
+    Last.AllowedValues := '';
+    ValidateProjectSpec(Spec);
+    AddCommand(Spec, 'child', 'run');
+    AssertValidationFails(Spec, 'parent command');
+  finally
+    Spec.Free;
+  end;
+end;
+
 procedure TCodegenTests.TestRootCommandSpecRoundTrips;
 var
   Spec, Loaded: TProjectSpec;
@@ -359,6 +407,12 @@ begin
     Param.Description := 'Name';
     Param.DefaultValue := 'World';
     Spec.RootCommand.Parameters.Add(Param);
+    Param := TParameterSpec.Create;
+    Param.Name := 'mode';
+    Param.Kind := pkEnum;
+    Param.Variadic := True;
+    Param.AllowedValues := 'all|some';
+    Spec.RootCommand.Arguments.Add(Param);
 
     Options.DryRun := False;
     Options.Force := True;
@@ -374,6 +428,12 @@ begin
         Loaded.RootCommand.Parameters.Count);
       AssertEquals('Root parameter flag should round-trip',
         '--name', Loaded.RootCommand.Parameters[0].LongFlag);
+      AssertEquals(1, Loaded.RootCommand.Arguments.Count);
+      Param := Loaded.RootCommand.Arguments[0];
+      AssertEquals('mode', Param.Name);
+      AssertTrue(Param.Variadic);
+      AssertFalse(Param.Required);
+      AssertEquals('all|some', Param.AllowedValues);
     finally
       Loaded.Free;
     end;

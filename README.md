@@ -7,16 +7,17 @@
 [![Lazarus](https://img.shields.io/badge/Lazarus-package-60A5FA.svg)](https://github.com/ikelaiah/cli-fp/blob/main/packages/lazarus/cli_fp.lpk)
 ![Supports Windows](https://img.shields.io/badge/support-Windows-F59E0B?logo=Windows)
 ![Supports Linux](https://img.shields.io/badge/support-Linux-F59E0B?logo=Linux)
-[![Version](https://img.shields.io/badge/version-2.0.0--alpha.2-8B5CF6.svg)](https://github.com/ikelaiah/cli-fp/blob/main/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.0--alpha.3-8B5CF6.svg)](https://github.com/ikelaiah/cli-fp/blob/main/CHANGELOG.md)
 [![Documentation](https://img.shields.io/badge/Docs-Website-brightgreen.svg)](https://ikelaiah.github.io/cli-fp/)
 [![Tests](https://github.com/ikelaiah/cli-fp/actions/workflows/tests.yml/badge.svg)](https://github.com/ikelaiah/cli-fp/actions/workflows/tests.yml)
 [![Part of FP Toolkit](https://img.shields.io/badge/part%20of-FP%20Toolkit-1D3EC2.svg)](https://ikelaiah.github.io/fp-toolkit/)
 
-> This branch targets **v2.0.0-alpha.2**. See the [migration guide](docs/commands.md#migrating-from-1x)
+> This branch targets **v2.0.0-alpha.3**. See the [migration guide](docs/commands.md#migrating-from-1x)
 > or use [v1.10.0](https://github.com/ikelaiah/cli-fp/tree/v1.10.0) for the stable API.
 
 `cli-fp` is a small Free Pascal framework for native command-line programs. It
-provides command trees, validated options, generated help and shell completion,
+provides command trees, validated options and [positional arguments](docs/commands.md#positional-arguments),
+generated help and shell completion,
 colours, spinners, and progress bars—without third-party runtime dependencies.
 
 <p align="center">

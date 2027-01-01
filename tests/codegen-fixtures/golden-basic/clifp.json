@@ -7,6 +7,9 @@
   },
   "rootCommand": {
     "description": "Run the default greeting",
+    "arguments": [
+      { "name": "file", "kind": "path", "description": "Input files", "required": false, "variadic": true }
+    ],
     "parameters": [
       {
         "kind": "string",
@@ -23,6 +26,9 @@
     {
       "name": "greet",
       "description": "Say hello",
+      "arguments": [
+        { "name": "language", "kind": "enum", "description": "Language", "allowedValues": "en|fr" }
+      ],
       "parent": "",
       "parameters": [
         {

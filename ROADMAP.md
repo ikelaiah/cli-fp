@@ -9,8 +9,8 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 ## v2.0.0 — Make Execution State Explicit
 
-Next, implement positional arguments and the `--` terminator together.
-Cover validation, help, completion and generated projects in the same change.
+Alpha.3 adds positional arguments and the `--` terminator. Next, qualify
+the v2 API against existing projects and verify the migration guide.
 See the [accepted design and migration plan](docs/decisions/ADR-003-execution-context.md).
 
 ## Released

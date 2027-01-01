@@ -28,7 +28,7 @@ type
   ICLIApplication = interface;
   IProgressIndicator = interface;
 
-  { Slot metadata is reserved for positional support. Alpha 1 returns no slots. }
+  { Ordered positional definitions on a root or leaf command. }
   TArgumentSpec = record
     Name, Description: string;
     ParamType: TParameterType;
