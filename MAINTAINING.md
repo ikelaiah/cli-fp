@@ -44,3 +44,20 @@ decisions and their trade-offs in [an ADR](docs/decisions/README.md).
    differences and report any checks you could not run.
 4. Update the [changelog](CHANGELOG.md) for user-facing changes. Keep the
    execution guide in sync when moving a responsibility between units.
+
+## Release banners
+
+Open the [editable SVG](docs/images/release-banner.svg) in a text editor
+or Inkscape. Update the elements with IDs `version`, `headline` and `title`.
+Use a short, single-line headline. The template uses DejaVu Sans and
+DejaVu Sans Mono. Export the PNG from the repository root, substituting
+the new version in the filename.
+
+```bash
+inkscape docs/images/release-banner.svg -o docs/images/cli-fp-v1.10.0.png
+```
+
+Check the 1280 × 400 preview for clipping. Commit the SVG and the new PNG.
+Keep older PNGs intact. In the GitHub release editor, use a Markdown image
+with descriptive alt text and the raw PNG URL pinned to the artwork commit.
+This keeps the banner stable when the template changes.
