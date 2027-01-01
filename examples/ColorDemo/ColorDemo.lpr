@@ -46,7 +46,7 @@ type
   public
     { Main execution method that orchestrates the greeting display
       @return 0 for success, 1 for errors }
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
 procedure TGreetCommand.ShowHeader;
@@ -102,7 +102,7 @@ begin
   TConsole.WriteLn('', ccWhite);  // Final spacing
 end;
 
-function TGreetCommand.Execute: Integer;
+function TGreetCommand.Execute(const Context: IExecutionContext): Integer;
 var
   UserName: string;
 begin
@@ -111,7 +111,7 @@ begin
     ShowHeader;
 
     // Get the UserName parameter or fall back to default
-    if not GetParameterValue('--name', UserName) then
+    if not Context.TryGetOption('--name', UserName) then
       UserName := 'World';  // Default if no UserName provided
 
     ShowGreeting(UserName);

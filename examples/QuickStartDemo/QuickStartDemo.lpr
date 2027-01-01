@@ -10,14 +10,14 @@ uses
 type
   THelloCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function THelloCommand.Execute: Integer;
+function THelloCommand.Execute(const Context: IExecutionContext): Integer;
 var
   PersonName: string;
 begin
-  if not GetParameterValue('--name', PersonName) then
+  if not Context.TryGetOption('--name', PersonName) then
     PersonName := 'World';
   WriteLn('Hello, ', PersonName, '!');
   Result := 0;

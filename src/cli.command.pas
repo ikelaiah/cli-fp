@@ -9,22 +9,16 @@ unit CLI.Command;
 interface
 
 uses
-  Classes, SysUtils, StrUtils, CLI.Interfaces, CLI.Parameter, CLI.Console;
+  SysUtils, CLI.Interfaces, CLI.Parameter;
 
 type
-  { TBaseCommand - Abstract base class for all CLI commands
-    Provides:
-    - Parameter management
-    - Subcommand support
-    - Help text generation
-    - Parameter value access }
-  TBaseCommand = class(TInterfacedObject, ICommand, ICommandParameterReceiver)
+  { Command definitions are reusable across invocations. }
+  TBaseCommand = class(TInterfacedObject, ICommand)
   private
     FName: string;              // Command name used in CLI
     FDescription: string;       // Command description for help
     FParameters: array of ICommandParameter;    // Command parameters
     FSubCommands: array of ICommand;           // Nested subcommands
-    FParsedParams: TStringList; // Parameter values (owned by application)
   protected
     { Gets the command name
       @returns String containing command name as used in CLI }
@@ -42,17 +36,7 @@ type
       @returns Array of ICommand containing all subcommands }
     function GetSubCommands: specialize TArray<ICommand>;
     
-    { Gets value of a parameter by flag
-      @param Flag The parameter flag to look up (can be short or long form)
-      @param Value Output parameter that receives the value if found
-      @returns True if parameter has value (provided or default), False otherwise }
-    function GetParameterValue(const Flag: string; out Value: string): Boolean;
-    
-    { Shows help text for this command
-      Displays usage, description, subcommands, and parameters }
-    procedure ShowHelp;
-    procedure WriteHelpLine(const Text: string; const Color: TConsoleColor;
-      const UseColor: Boolean);
+    function GetArguments: specialize TArray<TArgumentSpec>;
   public
     { Creates new command instance
       @param AName Command name as used in CLI
@@ -185,13 +169,9 @@ type
       @param Command The subcommand to add }
     procedure AddSubCommand(const Command: ICommand);
     
-    { Sets parsed parameter values from application
-      @param Params StringList containing parsed parameter values }
-    procedure SetParsedParams(const Params: TStringList);
-    
     { Executes the command - must be implemented by concrete classes
       @returns Integer exit code (0 for success, non-zero for error) }
-    function Execute: Integer; virtual; abstract;
+    function Execute(const Context: IExecutionContext): Integer; virtual; abstract;
     
     { Command name as used in CLI }
     property Name: string read GetName;
@@ -202,25 +182,21 @@ type
     { Array of command parameters }
     property Parameters: specialize TArray<ICommandParameter> read GetParameters;
     
-    { Array of subcommands }
+    property Arguments: specialize TArray<TArgumentSpec> read GetArguments;
     property SubCommands: specialize TArray<ICommand> read GetSubCommands;
-       
-
   end;
 
   { TGroupCommand - A command that only holds subcommands
     Running it alone shows its help, at any depth. }
   TGroupCommand = class(TBaseCommand)
   public
-    { Shows the group's help
-      @returns Always 0 }
-    function Execute: Integer; override;
+    { The application renders help for this group before dispatch. }
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
 implementation
 
 uses
-  CLI.Internal.ParameterValues, CLI.Internal.Help, CLI.Internal.Text,
   CLI.Validation;
 
 constructor TBaseCommand.Create(const AName, ADescription: string);
@@ -230,7 +206,6 @@ begin
   FDescription := ADescription;
   SetLength(FParameters, 0);
   SetLength(FSubCommands, 0);
-  FParsedParams := nil;  // Will be set by application
 end;
 
 procedure TBaseCommand.UpdateDescription(const ADescription: string);
@@ -242,7 +217,6 @@ destructor TBaseCommand.Destroy;
 begin
   SetLength(FParameters, 0);
   SetLength(FSubCommands, 0);
-  // Don't free FParsedParams as it's owned by the application
   inherited;
 end;
 
@@ -384,68 +358,14 @@ begin
   FSubCommands[High(FSubCommands)] := Command;
 end;
 
-procedure TBaseCommand.SetParsedParams(const Params: TStringList);
+function TBaseCommand.GetArguments: specialize TArray<TArgumentSpec>;
 begin
-  FParsedParams := Params;
+  Result := nil;
 end;
 
-function TBaseCommand.GetParameterValue(const Flag: string; out Value: string): Boolean;
-var
-  Param: ICommandParameter;
+function TGroupCommand.Execute(const Context: IExecutionContext): Integer;
 begin
-  Value := '';
-  Result := False;
-  if not Assigned(FParsedParams) then
-    Exit;
-
-  Param := FindParameterByFlag(FParameters, Flag);
-  Result := TryGetParameterValue(Param, FParsedParams, Value);
-end;
-
-procedure TBaseCommand.ShowHelp;
-var
-  CommandPath: string;
-  i: Integer;
-  Renderer: TCLIHelpRenderer;
-  Commands: TCommandArray;
-begin
-  // Build full command path
-  CommandPath := '';
-  for i := 1 to ParamCount do
-  begin
-    if StartsStr('-', ParamStr(i)) then
-      Break;
-    if CommandPath <> '' then
-      CommandPath := CommandPath + ' ';
-    CommandPath := CommandPath + ParamStr(i);
-  end;
-  if CommandPath = '' then
-    CommandPath := Name;
-
-  Commands := nil;
-  Renderer := TCLIHelpRenderer.Create('', '', ProgramName,
-    nil, Commands, @WriteHelpLine);
-  try
-    Renderer.ShowCommand(Description, Parameters, SubCommands, CommandPath);
-  finally
-    Renderer.Free;
-  end;
-end;
-
-procedure TBaseCommand.WriteHelpLine(const Text: string;
-  const Color: TConsoleColor; const UseColor: Boolean);
-begin
-  if UseColor then
-    TConsole.WriteLn(Text, Color)
-  else
-    TConsole.WriteLn(Text);
-end;
-
-{ TGroupCommand }
-
-function TGroupCommand.Execute: Integer;
-begin
-  ShowHelp;
+  // The application renders group help with the invocation's command path.
   Result := 0;
 end;
 

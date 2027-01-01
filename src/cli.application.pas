@@ -50,10 +50,92 @@ type
     FVersion: string;           // Application version
     FRootCommand: ICommand;     // Optional command executed without a name
     FCommands: TCommandList;    // List of registered commands
+    FDebugMode: Boolean;
+    function CommandSnapshot: specialize TArray<ICommand>;
+    function DoComplete(const Tokens: TStringArray): TStringList;
+  public
+    { Creates a new CLI application instance
+      @param AName Application name
+      @param AVersion Application version }
+    constructor Create(const AName, AVersion: string;
+      const ARootCommand: ICommand = nil);
+
+    { Cleans up application resources }
+    destructor Destroy; override;
+
+    { Registers a new command with the application
+      @param Command The command to register
+      @raises Exception if command with same name exists }
+    procedure RegisterCommand(const Command: ICommand);
+
+    { Executes the application
+      Parses command line, validates parameters, and runs command
+      @returns Integer exit code (0 for success, non-zero for error) }
+    function Execute: Integer;
+    { Runs one invocation. Args excludes the executable name. }
+    function Run(const Args: array of string): Integer;
+
+    { Debug mode flag - enables detailed output when true }
+    property DebugMode: Boolean read FDebugMode write FDebugMode;
+
+    { Application version string }
+    property Version: string read FVersion;
+
+    { Optional command executed when no named command is supplied }
+    property RootCommand: ICommand read FRootCommand;
+
+    { Returns a snapshot of the registered commands. }
+    property Commands: specialize TArray<ICommand> read CommandSnapshot;
+
+    { Deprecated no-op callback registration retained for 1.x source
+      compatibility. Built-in metadata completion is unaffected. }
+    procedure RegisterFlagValueCompletion(const CommandPath, FlagName: string;
+      Func: TFlagValueCompletionFunc);
+      deprecated 'Custom completion callbacks are non-functional and will be removed in v2.0.0';
+    procedure RegisterPositionalCompletion(const CommandPath: string;
+      ArgIndex: Integer; Func: TPositionalCompletionFunc);
+      deprecated 'Custom completion callbacks are non-functional and will be removed in v2.0.0';
+
+    {$IFDEF CLI_FP_TESTING}
+    function TestComplete(const Tokens: TStringArray): TStringList;
+    { Captures output from the normal execution path for framework tests only. }
+    function TestExecuteAndCapture(const Args: TStringArray;
+      const Output: TStrings): Integer;
+    {$ENDIF}
+  end;
+
+const
+  { Completion directive bits (Cobra-like) }
+  CD_ERROR = 1;
+  CD_NOSPACE = 2;
+  CD_NOFILE = 4;
+  CD_KEEPORDER = 8;
+
+{ Helper function to create a new CLI application instance
+  @param Name Application name
+  @param Version Application version
+  @returns ICLIApplication interface to the new instance }
+function CreateCLIApplication(const Name, Version: string): ICLIApplication; overload;
+
+{ Creates an application with an optional executable root command.
+  The root command's name is not part of the command line. }
+function CreateCLIApplication(const Name, Version: string;
+  const RootCommand: ICommand): ICLIApplication; overload;
+
+implementation
+
+uses
+  StrUtils, CLI.Command, CLI.Internal.Parser, CLI.Internal.ParameterValues, CLI.Internal.Completion,
+  CLI.Internal.Commands, CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
+
+type
+  { Each Run owns one invocation, including its parser storage and output. }
+  TInvocation = class
+  private
+    FApp: TCLIApplication;
     FCurrentCommand: ICommand;  // Currently executing command
     FParsedParams: TStringList; // Parsed command-line parameters
     FParamStartIndex: Integer;  // Index where command parameters start
-    FDebugMode: Boolean;        // Debug output flag
     FArguments: TStringArray;   // Current arguments, excluding the executable
     {$IFDEF CLI_FP_TESTING}
     FOutputCapture: TStrings;
@@ -65,7 +147,6 @@ type
     procedure WriteOutput(const Text: string; const Color: TConsoleColor); overload;
     procedure WriteHelpLine(const Text: string; const Color: TConsoleColor;
       const UseColor: Boolean);
-    function CommandSnapshot: specialize TArray<ICommand>;
 
     { Writes one line to stderr, or to the active test capture. }
     procedure WriteErrorOutput(const Text: string); overload;
@@ -95,9 +176,6 @@ type
     procedure WriteParserTrace(const Text: string);
     function HandleCurrentCommandVersion: Boolean;
 
-    { Loads the process command line into FArguments. }
-    procedure LoadProcessArguments;
-
     { Returns the current number of arguments. }
     function ArgumentCount: Integer;
 
@@ -122,131 +200,40 @@ type
 
     { Parses, validates, and executes FCurrentCommand. }
     function ExecuteCurrentCommand: Integer;
-    
+
     { Shows general help with command list and global options }
     procedure ShowHelp;
-    
+
     { Shows application version }
     procedure ShowVersion;
-    
+
     { Shows detailed help for a specific command
       @param Command The command to show help for }
     procedure ShowCommandHelp(const Command: ICommand);
-    
+
     { Finds a command by name
       @param Name The command name to find
       @returns ICommand if found, nil if not found }
     function FindCommand(const Name: string): ICommand;
-    
+
     { Reports the first parsed option the current command does not define
       @returns True if every option is known }
     function OptionsAreKnown: Boolean;
 
-    { Validates current command parameters
-      Checks required parameters and unknown flags
-      @returns True if validation passes, False otherwise }
-    function ValidateCommand: Boolean;
-    
     { Shows complete help for all commands. }
     procedure ShowCompleteHelp;
-    
-    { Gets the list of registered commands
-      @returns TCommandList containing all registered commands }
-    function GetCommands: TCommandList;
-    
+
     { Gets list of valid parameter flags for current command
       @returns TStringList containing all valid flags }
     function GetValidParameterFlags: TStringList;
-    
+
     { Hidden completion entrypoint handler (invoked when first arg is '__complete') }
     procedure HandleCompletion;
 
-    { Internal completion implementation }
-    function DoComplete(const Tokens: TStringArray): TStringList;
   public
-    { Creates a new CLI application instance
-      @param AName Application name
-      @param AVersion Application version }
-    constructor Create(const AName, AVersion: string;
-      const ARootCommand: ICommand = nil);
-    
-    { Cleans up application resources }
+    constructor Create(App: TCLIApplication; const Args: array of string);
     destructor Destroy; override;
-    
-    { Registers a new command with the application
-      @param Command The command to register
-      @raises Exception if command with same name exists }
-    procedure RegisterCommand(const Command: ICommand);
-    
-    { Executes the application
-      Parses command line, validates parameters, and runs command
-      @returns Integer exit code (0 for success, non-zero for error) }
-    function Execute: Integer;
-    
-    { Debug mode flag - enables detailed output when true }
-    property DebugMode: Boolean read FDebugMode write FDebugMode;
-    
-    { Application version string }
-    property Version: string read FVersion;
-
-    { Optional command executed when no named command is supplied }
-    property RootCommand: ICommand read FRootCommand;
-    
-    { List of registered commands }
-    property Commands: TCommandList read GetCommands;
-    
-    { For testing purposes }
-    property ParsedParams: TStringList read FParsedParams;
-    property CurrentCommand: ICommand read FCurrentCommand write FCurrentCommand;
-
-    { Deprecated no-op callback registration retained for 1.x source
-      compatibility. Built-in metadata completion is unaffected. }
-    procedure RegisterFlagValueCompletion(const CommandPath, FlagName: string;
-      Func: TFlagValueCompletionFunc);
-      deprecated 'Custom completion callbacks are non-functional and will be removed in v2.0.0';
-    procedure RegisterPositionalCompletion(const CommandPath: string;
-      ArgIndex: Integer; Func: TPositionalCompletionFunc);
-      deprecated 'Custom completion callbacks are non-functional and will be removed in v2.0.0';
-    
-    { For testing validation }
-    function TestValidateCommand: Boolean;
-
-    { For testing completions: returns list of lines (candidates + final ":<directive>") }
-    function TestComplete(const Tokens: TStringArray): TStringList;
-
-    { For testing execution without changing the process command line. }
-    function TestExecute(const Args: TStringArray): Integer;
-
-    {$IFDEF CLI_FP_TESTING}
-    { Captures output from the normal execution path for framework tests only. }
-    function TestExecuteAndCapture(const Args: TStringArray;
-      const Output: TStrings): Integer;
-    {$ENDIF}
   end;
-
-const
-  { Completion directive bits (Cobra-like) }
-  CD_ERROR = 1;
-  CD_NOSPACE = 2;
-  CD_NOFILE = 4;
-  CD_KEEPORDER = 8;
-
-{ Helper function to create a new CLI application instance
-  @param Name Application name
-  @param Version Application version
-  @returns ICLIApplication interface to the new instance }
-function CreateCLIApplication(const Name, Version: string): ICLIApplication; overload;
-
-{ Creates an application with an optional executable root command.
-  The root command's name is not part of the command line. }
-function CreateCLIApplication(const Name, Version: string;
-  const RootCommand: ICommand): ICLIApplication; overload;
-
-implementation
-
-uses
-  StrUtils, CLI.Internal.Parser, CLI.Internal.ParameterValues, CLI.Internal.Completion,
-  CLI.Internal.Commands, CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
 
 constructor TCLIApplication.Create(const AName, AVersion: string;
   const ARootCommand: ICommand);
@@ -258,18 +245,28 @@ begin
   if Assigned(FRootCommand) then
     ValidateCommandTree(FRootCommand, 'Root command', True);
   FCommands := TCommandList.Create;
+end;
+
+constructor TInvocation.Create(App: TCLIApplication; const Args: array of string);
+var
+  i: Integer;
+begin
+  inherited Create;
+  FApp := App;
   FParsedParams := TStringList.Create;
-  FParsedParams.CaseSensitive := False; // Parameter lookup is case-insensitive
-  FParamStartIndex := 2;                // Skip program name and command name
-  FDebugMode := False;                  // Debug output disabled by default
-  {$IFDEF CLI_FP_TESTING}
-  FOutputCapture := nil;
-  {$ENDIF}
-  SetLength(FArguments, 0);
+  SetLength(FArguments, Length(Args));
+  for i := 0 to High(Args) do
+    FArguments[i] := Args[i];
+end;
+
+destructor TInvocation.Destroy;
+begin
+  FParsedParams.Free;
+  inherited;
 end;
 
 {$IFDEF CLI_FP_TESTING}
-function TCLIApplication.CaptureOutput(const Text: string): Boolean;
+function TInvocation.CaptureOutput(const Text: string): Boolean;
 begin
   Result := Assigned(FOutputCapture);
   if Result then
@@ -277,7 +274,7 @@ begin
 end;
 {$ENDIF}
 
-procedure TCLIApplication.WriteOutput(const Text: string);
+procedure TInvocation.WriteOutput(const Text: string);
 begin
   {$IFDEF CLI_FP_TESTING}
   if CaptureOutput(Text) then
@@ -286,7 +283,7 @@ begin
   TConsole.WriteLn(Text);
 end;
 
-procedure TCLIApplication.WriteOutput(const Text: string;
+procedure TInvocation.WriteOutput(const Text: string;
   const Color: TConsoleColor);
 begin
   {$IFDEF CLI_FP_TESTING}
@@ -296,7 +293,7 @@ begin
   TConsole.WriteLn(Text, Color);
 end;
 
-procedure TCLIApplication.WriteHelpLine(const Text: string;
+procedure TInvocation.WriteHelpLine(const Text: string;
   const Color: TConsoleColor; const UseColor: Boolean);
 begin
   if UseColor then
@@ -315,7 +312,7 @@ begin
     Result[i] := FCommands[i];
 end;
 
-procedure TCLIApplication.WriteErrorOutput(const Text: string);
+procedure TInvocation.WriteErrorOutput(const Text: string);
 begin
   {$IFDEF CLI_FP_TESTING}
   if CaptureOutput(Text) then
@@ -324,7 +321,7 @@ begin
   TConsole.WriteErrorLn(Text);
 end;
 
-procedure TCLIApplication.WriteErrorOutput(const Text: string;
+procedure TInvocation.WriteErrorOutput(const Text: string;
   const Color: TConsoleColor);
 begin
   {$IFDEF CLI_FP_TESTING}
@@ -334,12 +331,12 @@ begin
   TConsole.WriteErrorLn(Text, Color);
 end;
 
-procedure TCLIApplication.WriteError(const Text: string);
+procedure TInvocation.WriteError(const Text: string);
 begin
   WriteErrorOutput('Error: ' + Text, ccRed);
 end;
 
-procedure TCLIApplication.WriteSuggestion(const Typed: string;
+procedure TInvocation.WriteSuggestion(const Typed: string;
   const Candidates: array of string);
 var
   Suggestion: string;
@@ -349,24 +346,24 @@ begin
     WriteErrorOutput('Did you mean "' + Suggestion + '"?', ccYellow);
 end;
 
-procedure TCLIApplication.WriteAvailable(const Kind: string;
+procedure TInvocation.WriteAvailable(const Kind: string;
   const Names: array of string);
 begin
   if Length(Names) > 0 then
     WriteErrorOutput('Available ' + Kind + ': ' + string.Join(', ', Names));
 end;
 
-procedure TCLIApplication.WriteHelpHint;
+procedure TInvocation.WriteHelpHint;
 var
   HelpCommand: string;
 begin
   HelpCommand := ProgramName;
-  if Assigned(FCurrentCommand) and (FCurrentCommand <> FRootCommand) then
+  if Assigned(FCurrentCommand) and (FCurrentCommand <> FApp.FRootCommand) then
     HelpCommand := HelpCommand + ' ' + CurrentCommandPath;
   WriteErrorOutput('Run "' + HelpCommand + ' --help" for usage.');
 end;
 
-function TCLIApplication.CurrentCommandPath: string;
+function TInvocation.CurrentCommandPath: string;
 var
   i: Integer;
 begin
@@ -375,19 +372,16 @@ begin
     Result := Trim(Result + ' ' + ArgumentAt(i));
 end;
 
-function TCLIApplication.CreateHelpRenderer(
+function TInvocation.CreateHelpRenderer(
   const Writer: TCLIHelpWriter): TCLIHelpRenderer;
 begin
-  Result := TCLIHelpRenderer.Create(FName, FVersion, ProgramName, FRootCommand,
-    CommandSnapshot, Writer);
+  Result := TCLIHelpRenderer.Create(FApp.FName, FApp.FVersion, ProgramName, FApp.FRootCommand,
+    FApp.CommandSnapshot, Writer);
 end;
 
 destructor TCLIApplication.Destroy;
 begin
-  FCurrentCommand := nil;  // Release current command reference
-  FRootCommand := nil;     // Release optional root command reference
-  FCommands.Free;         // Free command list
-  FParsedParams.Free;     // Free parameter storage
+  FCommands.Free;
   inherited;
 end;
 
@@ -406,36 +400,43 @@ begin
   FCommands.Add(Command);
 end;
 
-{ Loads the process arguments without the executable name. }
-procedure TCLIApplication.LoadProcessArguments;
+function TCLIApplication.Execute: Integer;
 var
+  Args: TStringArray;
   i: Integer;
 begin
-  SetLength(FArguments, ParamCount);
+  SetLength(Args, ParamCount);
   for i := 1 to ParamCount do
-    FArguments[i - 1] := ParamStr(i);
+    Args[i - 1] := ParamStr(i);
+  Result := Run(Args);
 end;
 
-function TCLIApplication.ArgumentCount: Integer;
+function TCLIApplication.Run(const Args: array of string): Integer;
+var
+  Invocation: TInvocation;
+begin
+  Invocation := TInvocation.Create(Self, Args);
+  try
+    Result := Invocation.ExecuteArguments;
+  finally
+    Invocation.Free;
+  end;
+end;
+
+function TInvocation.ArgumentCount: Integer;
 begin
   Result := Length(FArguments);
 end;
 
-function TCLIApplication.ArgumentAt(const Index: Integer): string;
+function TInvocation.ArgumentAt(const Index: Integer): string;
 begin
   if (Index < 1) or (Index > ArgumentCount) then
     Exit('');
   Result := FArguments[Index - 1];
 end;
 
-function TCLIApplication.Execute: Integer;
-begin
-  LoadProcessArguments;
-  Result := ExecuteArguments;
-end;
-
 { Handles completion, help, version, and shell-script requests. }
-function TCLIApplication.HandleGlobalRequest: Boolean;
+function TInvocation.HandleGlobalRequest: Boolean;
 
   procedure WriteScript(const Script: TCompletionScript);
   var
@@ -489,8 +490,8 @@ begin
       TConsole.WriteErrorLn('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');
       TConsole.WriteErrorLn('');
     end;
-    WriteScript(RenderBashCompletionScript(FName, CommandSnapshot, FRootCommand,
-      ExtractFileName(ParamStr(0)), ParamStr(0), FDebugMode));
+    WriteScript(RenderBashCompletionScript(FApp.FName, FApp.CommandSnapshot, FApp.FRootCommand,
+      ExtractFileName(ParamStr(0)), ParamStr(0), FApp.FDebugMode));
     Exit;
   end;
 
@@ -508,7 +509,7 @@ begin
   Result := False;
 end;
 
-function TCLIApplication.SelectCurrentCommand: Boolean;
+function TInvocation.SelectCurrentCommand: Boolean;
 var
   CmdName, SubCmdName: string;
   SubCmd: ICommand;
@@ -521,14 +522,14 @@ begin
 
   if StartsStr('-', CmdName) then
   begin
-    if not Assigned(FRootCommand) then
+    if not Assigned(FApp.FRootCommand) then
     begin
       WriteError('No command specified');
-      WriteAvailable('commands', CommandNames(CommandSnapshot));
+      WriteAvailable('commands', CommandNames(FApp.CommandSnapshot));
       WriteHelpHint;
       Exit;
     end;
-    FCurrentCommand := FRootCommand;
+    FCurrentCommand := FApp.FRootCommand;
     FParamStartIndex := 1;
     Exit(True);
   end;
@@ -536,12 +537,12 @@ begin
   FCurrentCommand := FindCommand(CmdName);
   if not Assigned(FCurrentCommand) then
   begin
-    if FCommands.Count = 0 then
+    if FApp.FCommands.Count = 0 then
       WriteError('Unexpected positional argument "' + CmdName + '"')
     else
     begin
       WriteError('Unknown command "' + CmdName + '"');
-      Names := CommandNames(CommandSnapshot);
+      Names := CommandNames(FApp.CommandSnapshot);
       WriteSuggestion(CmdName, Names);
       WriteAvailable('commands', Names);
     end;
@@ -579,7 +580,7 @@ begin
   Result := True;
 end;
 
-function TCLIApplication.HandleCurrentCommandHelp: Boolean;
+function TInvocation.HandleCurrentCommandHelp: Boolean;
 var
   i: Integer;
 begin
@@ -587,7 +588,7 @@ begin
   for i := FParamStartIndex to ArgumentCount do
     if (ArgumentAt(i) = '-h') or (ArgumentAt(i) = '--help') then
     begin
-      if FCurrentCommand = FRootCommand then
+      if FCurrentCommand = FApp.FRootCommand then
         ShowHelp
       else
         ShowCommandHelp(FCurrentCommand);
@@ -596,27 +597,25 @@ begin
   Result := False;
 end;
 
-function TCLIApplication.CurrentCommandIsGroup: Boolean;
+function TInvocation.CurrentCommandIsGroup: Boolean;
 begin
-  Result := (FCurrentCommand <> FRootCommand) and
+  Result := (FCurrentCommand <> FApp.FRootCommand) and
     (Length(FCurrentCommand.SubCommands) > 0) and (FParamStartIndex = 2);
 end;
 
-function TCLIApplication.ExecuteArguments: Integer;
+function TInvocation.ExecuteArguments: Integer;
 begin
   Result := 0;
-  FCurrentCommand := nil;
-  FParsedParams.Clear;
   FParamStartIndex := 2;
 
   if ArgumentCount = 0 then
   begin
-    if not Assigned(FRootCommand) then
+    if not Assigned(FApp.FRootCommand) then
     begin
       ShowHelp;
       Exit;
     end;
-    FCurrentCommand := FRootCommand;
+    FCurrentCommand := FApp.FRootCommand;
     FParamStartIndex := 1;
     Exit(ExecuteCurrentCommand);
   end;
@@ -633,29 +632,37 @@ begin
 end;
 
 { Parses, validates, and executes the selected command. }
-function TCLIApplication.ExecuteCurrentCommand: Integer;
+function TInvocation.ExecuteCurrentCommand: Integer;
 var
-  ParameterReceiver: ICommandParameterReceiver;
+  Context: IExecutionContext;
+  Problem: string;
 begin
   if not ParseCommandLine then
     Exit(1);
 
+  if not OptionsAreKnown then
+    Exit(1);
   if CurrentCommandIsGroup then
   begin
-    if not OptionsAreKnown then
-      Exit(1);
     ShowCommandHelp(FCurrentCommand);
     Exit(0);
   end;
 
-  if Supports(FCurrentCommand, ICommandParameterReceiver, ParameterReceiver) then
-    ParameterReceiver.SetParsedParams(FParsedParams);
-
-  if not ValidateCommand then
+  Context := BuildContext(FCurrentCommand, FParsedParams, Problem);
+  if not Assigned(Context) then
+  begin
+    WriteError(Problem);
+    WriteHelpHint;
     Exit(1);
+  end;
+  if FCurrentCommand is TGroupCommand then
+  begin
+    ShowCommandHelp(FCurrentCommand);
+    Exit(0);
+  end;
 
   try
-    Result := FCurrentCommand.Execute;
+    Result := FCurrentCommand.Execute(Context);
   except
     on E: Exception do
     begin
@@ -665,25 +672,25 @@ begin
   end;
 end;
 
-function TCLIApplication.HandleCurrentCommandVersion: Boolean;
+function TInvocation.HandleCurrentCommandVersion: Boolean;
 begin
   Result := HasVersionOption(FCurrentCommand, FArguments, FParamStartIndex);
   if Result then
     ShowVersion;
 end;
 
-procedure TCLIApplication.WriteParserTrace(const Text: string);
+procedure TInvocation.WriteParserTrace(const Text: string);
 begin
   WriteOutput(Text, ccCyan);
 end;
 
-function TCLIApplication.ParseCommandLine: Boolean;
+function TInvocation.ParseCommandLine: Boolean;
 var
   Trace: TParserTrace;
   Problem: string;
 begin
   Trace := nil;
-  if FDebugMode then
+  if FApp.FDebugMode then
     Trace := @WriteParserTrace;
   Problem := ParseOptions(FCurrentCommand, FArguments, FParamStartIndex,
     FParsedParams, Trace);
@@ -695,24 +702,24 @@ begin
   end;
 end;
 
-function TCLIApplication.FindCommand(const Name: string): ICommand;
+function TInvocation.FindCommand(const Name: string): ICommand;
 var
   i: Integer;
 begin
   Result := nil;
-  for i := 0 to FCommands.Count - 1 do
-    if SameText(FCommands[i].Name, Name) then
-      Exit(FCommands[i]);
+  for i := 0 to FApp.FCommands.Count - 1 do
+    if SameText(FApp.FCommands[i].Name, Name) then
+      Exit(FApp.FCommands[i]);
 end;
 
-function TCLIApplication.GetValidParameterFlags: TStringList;
+function TInvocation.GetValidParameterFlags: TStringList;
 begin
   Result := TStringList.Create;
   Result.CaseSensitive := False;
   AddOptionFlags(Result, FCurrentCommand, CommandFlags);
 end;
 
-function TCLIApplication.OptionsAreKnown: Boolean;
+function TInvocation.OptionsAreKnown: Boolean;
 var
   ValidFlags: TStringList;
   i: Integer;
@@ -739,42 +746,7 @@ begin
   end;
 end;
 
-function TCLIApplication.ValidateCommand: Boolean;
-var
-  Param: ICommandParameter;
-  Value: string;
-  HasValue: Boolean;
-  Problem: string;
-begin
-  Result := OptionsAreKnown;
-  if not Result then
-    Exit;
-
-  for Param in FCurrentCommand.Parameters do
-  begin
-    HasValue := TryGetParameterValue(Param, FParsedParams, Value);
-
-    if Param.Required and not HasValue then
-    begin
-      WriteError('Required parameter "' + DisplayFlag(Param) + '" not provided');
-      WriteHelpHint;
-      Exit(False);
-    end;
-
-    if HasValue then
-      Problem := ParameterValueError(Param, Value)
-    else
-      Problem := '';
-    if Problem <> '' then
-    begin
-      WriteError(Problem);
-      WriteHelpHint;
-      Exit(False);
-    end;
-  end;
-end;
-
-procedure TCLIApplication.ShowHelp;
+procedure TInvocation.ShowHelp;
 var
   Renderer: TCLIHelpRenderer;
 begin
@@ -786,7 +758,7 @@ begin
   end;
 end;
 
-procedure TCLIApplication.ShowCommandHelp(const Command: ICommand);
+procedure TInvocation.ShowCommandHelp(const Command: ICommand);
 var
   Renderer: TCLIHelpRenderer;
 begin
@@ -799,12 +771,12 @@ begin
   end;
 end;
 
-procedure TCLIApplication.ShowVersion;
+procedure TInvocation.ShowVersion;
 begin
-  WriteOutput(FName + ' version ' + FVersion);
+  WriteOutput(FApp.FName + ' version ' + FApp.FVersion);
 end;
 
-procedure TCLIApplication.ShowCompleteHelp;
+procedure TInvocation.ShowCompleteHelp;
 var
   Renderer: TCLIHelpRenderer;
 begin
@@ -816,11 +788,6 @@ begin
   end;
 end;
 
-function TCLIApplication.GetCommands: TCommandList;
-begin
-  Result := FCommands;
-end;
-
 function CreateCLIApplication(const Name, Version: string): ICLIApplication;
 begin
   Result := TCLIApplication.Create(Name, Version);
@@ -830,11 +797,6 @@ function CreateCLIApplication(const Name, Version: string;
   const RootCommand: ICommand): ICLIApplication;
 begin
   Result := TCLIApplication.Create(Name, Version, RootCommand);
-end;
-
-function TCLIApplication.TestValidateCommand: Boolean;
-begin
-  Result := ValidateCommand;
 end;
 
 {$push}{$warn 5024 off}  // Deprecated no-ops ignore their parameters
@@ -854,7 +816,7 @@ begin
   Result := CompleteCLI(Tokens, FRootCommand, CommandSnapshot);
 end;
 
-procedure TCLIApplication.HandleCompletion;
+procedure TInvocation.HandleCompletion;
 var
   i: Integer;
   Tokens: TStringArray;
@@ -866,7 +828,7 @@ begin
   for i := 0 to ArgumentCount - 2 do
     Tokens[i] := ArgumentAt(i + 2);
 
-  outList := DoComplete(Tokens);
+  outList := FApp.DoComplete(Tokens);
   try
     for i := 0 to outList.Count - 1 do
       TConsole.WriteLn(outList[i]);
@@ -875,33 +837,26 @@ begin
   end;
 end;
 
+{$IFDEF CLI_FP_TESTING}
 function TCLIApplication.TestComplete(const Tokens: TStringArray): TStringList;
 begin
   Result := DoComplete(Tokens);
 end;
 
-function TCLIApplication.TestExecute(const Args: TStringArray): Integer;
-var
-  i: Integer;
-begin
-  SetLength(FArguments, Length(Args));
-  for i := 0 to Length(Args) - 1 do
-    FArguments[i] := Args[i];
-  Result := ExecuteArguments;
-end;
-
-{$IFDEF CLI_FP_TESTING}
 function TCLIApplication.TestExecuteAndCapture(const Args: TStringArray;
   const Output: TStrings): Integer;
+var
+  Invocation: TInvocation;
 begin
   if not Assigned(Output) then
     raise EArgumentNilException.Create('Output capture cannot be nil');
 
-  FOutputCapture := Output;
+  Invocation := TInvocation.Create(Self, Args);
   try
-    Result := TestExecute(Args);
+    Invocation.FOutputCapture := Output;
+    Result := Invocation.ExecuteArguments;
   finally
-    FOutputCapture := nil;
+    Invocation.Free;
   end;
 end;
 {$ENDIF}

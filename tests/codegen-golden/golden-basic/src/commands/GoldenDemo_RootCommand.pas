@@ -5,14 +5,14 @@ unit GoldenDemo_RootCommand;
 interface
 
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 { User-owned root command stub created by cli-fp-gen. Safe to edit. }
 type
   TRootCommand = class(TBaseCommand)
   public
     constructor Create; reintroduce;
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
 implementation
@@ -22,7 +22,7 @@ begin
   inherited Create('', 'Run the default greeting');
 end;
 
-function TRootCommand.Execute: Integer;
+function TRootCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   WriteLn('TODO: Implement the root command');
   Result := 0;

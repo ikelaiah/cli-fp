@@ -16,15 +16,15 @@ that constructor call and therefore acts on a real `TOptionsCommand` object.
 
 ```pascal
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 type
   TOptionsCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function TOptionsCommand.Execute: Integer;
+function TOptionsCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   Result := 0;
 end;
@@ -87,12 +87,12 @@ or enum validation. Put conversion in the owning command's `Execute`. This
 replacement method for the `TOptionsCommand` pattern above needs `SysUtils`:
 
 ```pascal
-function TOptionsCommand.Execute: Integer;
+function TOptionsCommand.Execute(const Context: IExecutionContext): Integer;
 var
   RawCount: string;
   Count: Integer;
 begin
-  if GetParameterValue('--count', RawCount) and
+  if Context.TryGetOption('--count', RawCount) and
      TryStrToInt(RawCount, Count) then
     WriteLn('Count: ', Count);
   Result := 0;

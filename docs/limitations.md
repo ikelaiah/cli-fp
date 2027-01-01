@@ -22,7 +22,7 @@ Current boundaries, verified against the source and tests.
 
 ## Values and validation
 
-- `GetParameterValue` returns strings. Convert validated integers, floats, and
+- `Context.TryGetOption` returns strings. Convert validated integers, floats, and
   Booleans in your command code.
 - An absent `AddFlag` normally yields the default string `false`; inspect the
   returned value rather than treating the helper's Boolean result as a

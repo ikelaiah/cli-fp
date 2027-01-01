@@ -15,7 +15,7 @@ For people changing cli-fp itself. To build a CLI, start with
 | --- | --- |
 | `CLI.Interfaces` | Contracts shared by every other unit |
 | `CLI.Application` | Command selection, parsing coordination, dispatch, error output |
-| `CLI.Command` | `TBaseCommand`: option registration and value lookup; `TGroupCommand`: help-only groups |
+| `CLI.Command` | `TBaseCommand`: option registration; `TGroupCommand`: help-only groups |
 | `CLI.Parameter` | Immutable option definition |
 | `CLI.Validation` | Checks on names, flags, and command trees at registration |
 | `CLI.Console` | Colour, cursor movement, text sanitising on write |
@@ -23,7 +23,7 @@ For people changing cli-fp itself. To build a CLI, start with
 | `CLI.Errors` | Exception types kept for 1.x source compatibility |
 | `CLI.Internal.Help` | Every help screen |
 | `CLI.Internal.Parser` | Option boundaries, version detection and ordered option parsing |
-| `CLI.Internal.ParameterValues` | Value lookup, value validation, password redaction |
+| `CLI.Internal.ParameterValues` | Validated execution contexts, value lookup, password redaction |
 | `CLI.Internal.Commands` | Command lookup, ordered names and option flags shared by dispatch and completion |
 | `CLI.Internal.Completion` | Completion candidates |
 | `CLI.Internal.CompletionScripts` | Bash and PowerShell script text |
@@ -39,10 +39,10 @@ facade; see
 
 ### Entry and command selection
 
-`TCLIApplication.Execute` loads the process arguments into `FArguments`,
-excluding the executable. In tests, `TestExecute` copies supplied arguments
-instead. Both call `ExecuteArguments`, which clears `FCurrentCommand` and
-`FParsedParams` and resets the one-based `FParamStartIndex` to 2.
+`TCLIApplication.Execute` passes the process arguments, excluding the executable,
+to `Run`. Each call creates a private `TInvocation` with its own token array,
+selected path, cursor and parsed options. The application retains the command
+tree and configuration. A `finally` block frees the invocation on every exit.
 
 | Input, in order of precedence | What happens |
 | --- | --- |
@@ -62,26 +62,21 @@ For example, `SubCommandDemo repo clone --help` shows help even though
 
 1. `ParseCommandLine` records every option occurrence, including empty
    values, in command-line order. A syntax error returns 1.
-2. A top-level named command with children and no selected subcommand
-   takes a shortcut. `OptionsAreKnown` rejects unknown flags with 1.
-   Otherwise the application shows command help and returns 0, skipping
-   required-value checks and dispatch. A nested `TGroupCommand` reaches
-   its own `Execute` through normal validation and shows help there.
-3. If the command implements `ICommandParameterReceiver`, the application
-   calls `SetParsedParams` **before validation**.
-4. `ValidateCommand` checks for unknown flags, then checks each parameter
-   for a required value and validates its effective value. Failure returns 1.
-5. The application returns the integer from `FCurrentCommand.Execute`.
-   An `Exception` raised by that call produces a diagnostic on stderr and
-   returns 1. The exception handler covers only the command call.
+2. `OptionsAreKnown` rejects unknown flags. A named top-level parent with
+   no selected child shows help and returns 0 before required-value checks.
+3. `BuildContext` resolves each parameter once, checks required values and
+   validates the effective strings. The first error returns 1 without dispatch.
+4. A nested `TGroupCommand` shows help for the selected path after validation.
+   Other handlers receive the snapshot through `ICommand.Execute(Context)`.
+   The application returns the handler's exit code. An exception from the
+   handler produces a diagnostic on stderr and returns 1.
 
 ### Parsed values and lifetime
 
-The application creates one `TStringList` for `FParsedParams` and frees it
-on destruction. `TBaseCommand` borrows the list. Read values during command
-execution and copy any value needed later. A subsequent call clears the same
-list even when it exits early for help or selects a different command.
-A validation failure can leave unvalidated entries in the list until then.
+The context owns its flag aliases and values. It holds no references to the
+command, application or parser list. A retained interface stays valid after
+later calls and application destruction. Avoid caching it when options may
+contain passwords.
 
 Two shared helpers keep the behaviour consistent.
 
@@ -96,7 +91,7 @@ Two shared helpers keep the behaviour consistent.
 ## Validation
 
 `ParameterValueError` returns the reason a value is invalid, or an empty
-string. `TCLIApplication` adds the `Error:` prefix and the help hint, on stderr.
+string. `TInvocation` adds the `Error:` prefix and the help hint, on stderr.
 
 | Type | Accepted |
 | --- | --- |

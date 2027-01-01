@@ -53,7 +53,7 @@ fragment** belongs to a declared `TDownloadCommand = class(TBaseCommand)`;
 its command unit needs `CLI.Interfaces` and `CLI.Progress`:
 
 ```pascal
-function TDownloadCommand.Execute: Integer;
+function TDownloadCommand.Execute(const Context: IExecutionContext): Integer;
 var
   Spinner: IProgressIndicator;
 begin
@@ -84,7 +84,7 @@ method fragment** belongs to a declared `TBatchCommand = class(TBaseCommand)`;
 its command unit needs `SysUtils`, `CLI.Interfaces`, and `CLI.Progress`:
 
 ```pascal
-function TBatchCommand.Execute: Integer;
+function TBatchCommand.Execute(const Context: IExecutionContext): Integer;
 var
   Bar: IProgressIndicator;
   Index: Integer;

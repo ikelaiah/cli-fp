@@ -42,7 +42,7 @@ function expect(exe, args, text, status = 0) {
 }
 function methodProgram(className, method, setupOptions = '') {
   return program(`type ${className} = class(TBaseCommand)
-    public function Execute: Integer; override; end;\n${method}`,
+    public function Execute(const Context: IExecutionContext): Integer; override; end;\n${method}`,
   `var App: ICLIApplication; Cmd: ${className}; begin
     Cmd := ${className}.Create('', 'Recipe'); ${setupOptions}
     App := CreateCLIApplication('recipe', '1.0.0', Cmd); Halt(App.Execute); end.`);
@@ -126,7 +126,7 @@ try {
   expect(combined, combinedArgs, 'Hello, Ada!');
   expect(combined, ['greet'], 'Required parameter', 1);
   const lookupMethod = how.find(block => block.includes('RawCount: string;'));
-  const lookup = compile(program(how[0].replace(/function TGreetCommand\.Execute: Integer;[\s\S]*$/, lookupMethod), setup));
+  const lookup = compile(program(how[0].replace(/function TGreetCommand\.Execute\([\s\S]*$/, lookupMethod), setup));
   expect(lookup, [...combinedArgs, '--verbose'], 'Verbose mode');
   expect(lookup, [...combinedArgs, '--verbose=false'], 'Count: 2');
   const check = how.find(block => block.includes('function TCheckCommand.Execute'));
@@ -153,7 +153,7 @@ try {
   const optionSetup = `var App: ICLIApplication; Cmd: TOptionsCommand; begin
     Cmd := TOptionsCommand.Create('configure', 'Configure'); ${optionRows.join('\n')}
     App := CreateCLIApplication('options', '1.0.0'); App.RegisterCommand(Cmd); Halt(App.Execute); end.`;
-  const optionExe = compile(program(options[0].replace(/function TOptionsCommand\.Execute: Integer;[\s\S]*$/,
+  const optionExe = compile(program(options[0].replace(/function TOptionsCommand\.Execute\([\s\S]*$/,
     options.find(block => block.includes('RawCount: string;'))), optionSetup));
   expect(optionExe, ['configure', '--count', '2', '--path', '.', '--url', 'https://example.com', '--api-key', 'secret'], 'Count: 2');
   for (const file of ['docs/how-to.md', 'docs/terminal.md']) {
@@ -166,7 +166,7 @@ try {
         expect(exe, [], 'Processed 3 of 3');
       } else if (block.startsWith('TConsole.WriteLn')) {
         const exe = compile(methodProgram('TColourCommand',
-          `function TColourCommand.Execute: Integer; begin ${block} Result := 0; end;`));
+          `function TColourCommand.Execute(const Context: IExecutionContext): Integer; begin ${block} Result := 0; end;`));
         expect(exe, [], file.includes('terminal') ? 'Done' : 'Created project');
       }
     }

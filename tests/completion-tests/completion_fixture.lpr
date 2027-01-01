@@ -5,15 +5,15 @@ program CompletionFixture;
 { Small executable used by the shell-specific completion CI contracts. }
 
 uses
-  CLI.Application, CLI.Command;
+  CLI.Interfaces, CLI.Application, CLI.Command;
 
 type
   TCompletionFixtureCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function TCompletionFixtureCommand.Execute: Integer;
+function TCompletionFixtureCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   Result := 0;
 end;

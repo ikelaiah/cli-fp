@@ -48,10 +48,10 @@ type
   public
     { Main execution method that runs the validation process
       @return 0 for success, 1 for any errors }
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function TValidateCommand.Execute: Integer;
+function TValidateCommand.Execute(const Context: IExecutionContext): Integer;
 var
   Path: string;           // Path parameter from command line
   StopOnErrorStr: string;
@@ -63,14 +63,14 @@ begin
   Result := 0;
   ErrorCount := 0;
 
-  if not GetParameterValue('--path', Path) then
+  if not Context.TryGetOption('--path', Path) then
   begin
     TConsole.WriteErrorLn('Error: Path is required', ccRed);
     Exit(1);
   end;
 
   // AddFlag supplies "false" when the flag is absent.
-  GetParameterValue('--stop-on-error', StopOnErrorStr);
+  Context.TryGetOption('--stop-on-error', StopOnErrorStr);
   StopOnError := SameText(StopOnErrorStr, 'true');
 
   Files := TStringList.Create;

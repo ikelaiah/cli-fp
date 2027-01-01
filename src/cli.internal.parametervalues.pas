@@ -12,6 +12,9 @@ function FindParameterByFlag(const Parameters: array of ICommandParameter;
 function FindParameterByFlag(const Command: ICommand;
   const Flag: string): ICommandParameter; overload;
 function SplitAllowedValues(const AllowedValues: string): TStringList;
+{ Return a validated snapshot, or nil and the first diagnostic. }
+function BuildContext(const Command: ICommand; const Parsed: TStrings;
+  out Problem: string): IExecutionContext;
 function TryGetParameterValue(const Param: ICommandParameter;
   const ParsedParams: TStrings; out Value: string): Boolean;
 { Returns the flag that best identifies Param in messages: long, else short. }
@@ -230,6 +233,82 @@ begin
   Param := FindParameterByFlag(Command, Flag);
   if Assigned(Param) and (Param.ParamType = ptPassword) then
     Result := Flag + '=[REDACTED]';
+end;
+
+type
+  TResolvedOption = record
+    ShortFlag, LongFlag, Value: string;
+    HasValue: Boolean;
+  end;
+
+  TExecutionContext = class(TInterfacedObject, IExecutionContext)
+  private
+    FOptions: array of TResolvedOption;
+  public
+    function TryGetOption(const Flag: string; out Value: string): Boolean;
+    function ArgumentCount: Integer;
+    function ArgumentAt(Index: Integer): string;
+  end;
+
+function TExecutionContext.TryGetOption(const Flag: string;
+  out Value: string): Boolean;
+var
+  Option: TResolvedOption;
+begin
+  Value := '';
+  if Flag <> '' then
+    for Option in FOptions do
+      if SameText(Flag, Option.LongFlag) or SameText(Flag, Option.ShortFlag) then
+      begin
+        Value := Option.Value;
+        Exit(Option.HasValue);
+      end;
+  Result := False;
+end;
+
+function TExecutionContext.ArgumentCount: Integer;
+begin
+  Result := 0;
+end;
+
+function TExecutionContext.ArgumentAt(Index: Integer): string;
+begin
+  Result := '';
+  raise ERangeError.CreateFmt('Argument index %d out of range', [Index]);
+end;
+
+function BuildContext(const Command: ICommand; const Parsed: TStrings;
+  out Problem: string): IExecutionContext;
+var
+  Params: specialize TArray<ICommandParameter>;
+  Param: ICommandParameter;
+  Options: array of TResolvedOption;
+  Context: TExecutionContext;
+  i: Integer;
+begin
+  Result := nil;
+  Problem := '';
+  Params := Command.Parameters;
+  SetLength(Options, Length(Params));
+  for i := 0 to High(Params) do
+  begin
+    Param := Params[i];
+    with Options[i] do
+    begin
+      LongFlag := Param.LongFlag;
+      ShortFlag := Param.ShortFlag;
+      HasValue := TryGetParameterValue(Param, Parsed, Value);
+      if HasValue then
+        Problem := ParameterValueError(Param, Value)
+      else if Param.Required then
+        Problem := 'Required parameter "' + DisplayFlag(Param) + '" not provided';
+    end;
+    if Problem <> '' then
+      Exit;
+  end;
+  Context := TExecutionContext.Create;
+  Context.FOptions := Options;
+  Result := Context;
 end;
 
 end.

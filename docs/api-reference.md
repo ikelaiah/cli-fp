@@ -61,17 +61,17 @@ end.
 ```pascal
 procedure RegisterCommand(const Command: ICommand);
 function Execute: Integer;
+function Run(const Args: array of string): Integer;
 ```
 
 `Execute` parses and validates arguments, services built-in requests, and
-returns the selected command's exit code.
+returns the selected command's exit code. It passes the process arguments
+to `Run`. For embedded use, call `App.Run(['greet', '--name=Ada'])` directly.
 
 ### Concrete application features
 
-`TCLIApplication` also exposes `DebugMode`, `Version`, `RootCommand`, and
-`Commands`. It has test-oriented helpers and deprecated completion callback
-methods; those are not needed for ordinary applications. The callback methods
-are no-op compatibility members in 1.x—see [limitations](limitations.md).
+`TCLIApplication` also exposes `DebugMode`, `Version`, `RootCommand`, and a
+`Commands` array snapshot. Register commands through `RegisterCommand`.
 
 ## Commands
 
@@ -80,24 +80,26 @@ are no-op compatibility members in 1.x—see [limitations](limitations.md).
 ```pascal
 { Public members }
 constructor Create(const AName, ADescription: string);
-function Execute: Integer; virtual; abstract;
+function Execute(const Context: IExecutionContext): Integer; virtual; abstract;
 procedure AddSubCommand(const Command: ICommand);
-```
-
-Protected members for descendants:
-
-```pascal
-protected
-function GetParameterValue(const Flag: string; out Value: string): Boolean;
-procedure ShowHelp;
 ```
 
 Subclass `TBaseCommand`, override `Execute`, register options during setup,
 and return `0` on success. Use an empty `AName` for a root command.
 
-`GetParameterValue` is a protected member for command descendants, so call it
-from your descendant's `Execute`. It finds either registered flag spelling and
-returns values as strings.
+### IExecutionContext
+
+```pascal
+function TryGetOption(const Flag: string; out Value: string): Boolean;
+function ArgumentCount: Integer;
+function ArgumentAt(Index: Integer): string;
+```
+
+Each dispatch receives a read-only snapshot. It remains valid after the
+application is freed. Retaining it also retains any passwords. In alpha.1
+the argument count is zero and every index raises `ERangeError`.
+
+`Context.TryGetOption` accepts either registered flag and returns a string.
 Lookup is case-insensitive and uses the last occurrence across both aliases.
 The Boolean return indicates an available value or non-empty default, not
 whether the user supplied the option. After parsing:
@@ -110,17 +112,14 @@ whether the user supplied the option. After parsing:
 | Omitted/empty non-Boolean without a default | `False` | `''` |
 | Bare Boolean or `--bool=` | `True` | `'true'` |
 | Omitted Boolean without a default | `False` | `'false'` |
-| Unknown flag, or lookup before a parsed list is attached | `False` | `''` |
+| Unknown flag | `False` | `''` |
 
 An omitted `AddFlag` normally returns `True` with `'false'` because its default
 is non-empty. Requiredness and type validation use this same lookup contract.
-`ShowHelp` is also protected, for a command that shows its own help. For a
-help-only group, use `TGroupCommand`.
+Use `TGroupCommand` for a help-only group.
 
-Date/time and array values are retrieved through the same protected string
-helper: date/time text uses `YYYY-MM-DD HH:MM`, and arrays are returned as the
-raw comma-separated text. cli-fp 1.x has no separate typed getter; convert or
-split these values in the command that owns their application meaning.
+Date/time text uses `YYYY-MM-DD HH:MM`. Arrays retain their raw comma-separated
+text. Convert or split these values in the command that owns their application meaning.
 
 ### `TGroupCommand`
 
@@ -187,13 +186,13 @@ Then pass the result to `AddParameter(const Parameter: ICommandParameter)`.
 function GetName: string;
 function GetDescription: string;
 function GetParameters: specialize TArray<ICommandParameter>;
+function GetArguments: specialize TArray<TArgumentSpec>;
 function GetSubCommands: specialize TArray<ICommand>;
-function Execute: Integer;
+function Execute(const Context: IExecutionContext): Integer;
 ```
 
-`TBaseCommand` implements it and is the normal choice when your command needs
-framework-managed parameter lookup. A custom `ICommand` may also implement
-`ICommandParameterReceiver.SetParsedParams` to receive parsed values.
+Direct implementations receive the same context as `TBaseCommand` descendants.
+Return `nil` from `GetArguments` until positional slots are supported.
 
 ## Terminal output
 
@@ -256,7 +255,7 @@ Definitions are validated when commands are registered or parameters are
 added. Invalid names, flags, duplicate siblings/options, nil commands, and
 command-tree cycles raise developer-facing exceptions. The parser rejects
 unexpected positional arguments with exit code `1`; it does not implement the
-`--` terminator in v1.x.
+`--` terminator in alpha.1.
 
 ## Supporting validation
 

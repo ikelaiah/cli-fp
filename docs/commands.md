@@ -3,7 +3,7 @@
 [Start here](getting-started.md) · [How do I...?](how-to.md) ·
 [Options](options.md) · [Limitations](limitations.md)
 
-In normal 1.x code, a command is an object you define by subclassing
+A command is an object you define by subclassing
 `TBaseCommand`. The object owns its registered options; the application owns
 the command tree and calls the selected object's `Execute` method.
 
@@ -31,15 +31,15 @@ defines `TRootCommand`; its empty name is supplied when the instance is made.
 
 ```pascal
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 type
   TRootCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function TRootCommand.Execute: Integer;
+function TRootCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   WriteLn('Running the default action');
   Result := 0;
@@ -72,15 +72,15 @@ A named descendant is a separately selectable action. This complete
 
 ```pascal
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 type
   TGreetCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function TGreetCommand.Execute: Integer;
+function TGreetCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   WriteLn('Hello from greet');
   Result := 0;
@@ -115,15 +115,15 @@ needs a class:
 
 ```pascal
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 type
   TCloneCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function TCloneCommand.Execute: Integer;
+function TCloneCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   WriteLn('Cloning a repository');
   Result := 0;
@@ -171,3 +171,27 @@ through its interfaces, so do not manually free them.
 
 See [How do I return a non-zero exit code?](how-to.md#how-do-i-return-a-non-zero-exit-code)
 for a focused method pattern.
+
+## Migrating from 1.x
+
+1. Import `CLI.Interfaces` wherever you declare a handler. Change both its
+   declaration and implementation to
+   `function Execute(const Context: IExecutionContext): Integer` and keep
+   `override` on the declaration. Startup still calls `App.Execute`.
+2. Replace `GetParameterValue('--name', Value)` with
+   `Context.TryGetOption('--name', Value)`. Remove `ICommandParameterReceiver`
+   and `SetParsedParams`. Direct `ICommand` implementations also need
+   `function GetArguments: specialize TArray<TArgumentSpec>` returning `nil`
+   in this alpha. Rebuild all units together because interface IDs changed.
+3. Replace `TestExecute` and manual validation using `TestValidateCommand`
+   with calls such as `App.Run(['greet', '--name=Ada'])`. Omit the executable.
+   Assert the exit code and handler results. The application no longer exposes
+   `CurrentCommand` or `ParsedParams`. Register commands with `RegisterCommand`
+   and use `Length(App.Commands)` to inspect the concrete application's snapshot.
+4. Use the matching generator and review its dry run. Regeneration preserves
+   user-owned stubs, so edit existing handlers by hand. Replace help-only
+   parents that call `ShowHelp` with `TGroupCommand` and remove their overrides.
+   Keep custom nested handlers on `TBaseCommand`.
+
+The first alpha covers option lookup and dispatch. Positional arguments and
+the `--` terminator are still planned.

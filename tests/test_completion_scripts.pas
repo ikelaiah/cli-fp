@@ -16,7 +16,7 @@ uses
 type
   TCompletionFixtureCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
   TCompletionScriptTests = class(TTestCase)
@@ -38,7 +38,7 @@ type
 
 implementation
 
-function TCompletionFixtureCommand.Execute: Integer;
+function TCompletionFixtureCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   Result := 0;
 end;
@@ -86,7 +86,7 @@ begin
     finally
       Candidates.Free;
     end;
-    AssertEquals(0, App.TestExecute(MakeArgs(['REPO', 'Show', '-n', 'Ada'])));
+    AssertEquals(0, App.Run(['REPO', 'Show', '-n', 'Ada']));
   finally
     App.Free;
   end;
@@ -343,7 +343,7 @@ begin
     Cmd.AddEnumParameter('-m', '--mode', 'Mode', '"normal mode"|fast mode');
     App.RegisterCommand(Cmd);
     AssertEquals('Quoted enum values containing spaces should validate', 0,
-      App.TestExecute(MakeArgs(['test', '--mode', 'normal mode'])));
+      App.Run(['test', '--mode', 'normal mode']));
 
     Candidates := App.TestComplete(MakeArgs(['test', '--mode', '']));
     try

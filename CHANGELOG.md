@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking for v2.0.0-alpha.1** — Commands receive a read-only
+  `IExecutionContext` with validated option values. Use `App.Run` for explicit
+  arguments. Each call owns its parser state. See the [migration guide](docs/commands.md#migrating-from-1x).
+- The generator creates context-aware handlers and uses `TGroupCommand` for
+  help-only parents. Existing user stubs still require manual migration.
+
 ## [1.10.0] - 2027-01-01
 
 ### Changed

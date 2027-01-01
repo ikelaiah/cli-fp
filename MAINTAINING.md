@@ -15,13 +15,13 @@ parser. The [contribution guide](CONTRIBUTING.md#testing) lists the test command
 - **Feature.** Show a real caller in an example, test success and failure,
   and update the relevant guide. Check whether help, completion and generated
   programs need the same change.
-- **Public API.** Keep 1.x callers compiling, including programs that
+- **Public API.** Keep callers compiling within a major version, including programs that
   implement interfaces directly. Reserve breaking changes for a major
   release and document how to migrate.
 
 ## Choose where the code belongs
 
-Keep application setup and dispatch in `TCLIApplication`. Extract a helper
+Keep setup in `TCLIApplication` and per-call dispatch in `TInvocation`. Extract a helper
 when you can name the rule it owns and test it independently. For example,
 a change to how an option consumes its value belongs in `ReadOption` because
 version detection and parsing both use it. Test both paths.

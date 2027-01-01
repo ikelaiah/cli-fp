@@ -41,7 +41,7 @@ type
     - Bare repository flag }
   TRepoInitCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
   { Clone command - Clones a remote repository
@@ -50,26 +50,26 @@ type
     - Optional path, branch, and depth parameters }
   TRepoCloneCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
   { Remote add command - Adds a new remote repository reference
     Requires both name and URL parameters }
   TRemoteAddCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
   { Remote remove command - Removes a remote repository reference
     Requires the name parameter }
   TRemoteRemoveCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
 { TRepoInitCommand implementation
   Handles repository initialization with optional path and bare flag }
-function TRepoInitCommand.Execute: Integer;
+function TRepoInitCommand.Execute(const Context: IExecutionContext): Integer;
 var
   Path: string;      // Repository path
   BareValue: string; // Raw value from bare flag
@@ -78,11 +78,11 @@ begin
   Result := 0;  // Default to success
 
   // Get path parameter or use current directory if not specified
-  if not GetParameterValue('--path', Path) then
+  if not Context.TryGetOption('--path', Path) then
     Path := GetCurrentDir;
 
   // Get bare flag value (true if flag is present)
-  Bare := GetParameterValue('--bare', BareValue);
+  Bare := Context.TryGetOption('--bare', BareValue);
 
   // Display operation details in color
   TConsole.WriteLn('Initializing repository...', ccCyan);
@@ -95,7 +95,7 @@ end;
 
 { TRepoCloneCommand implementation
   Handles repository cloning with various options }
-function TRepoCloneCommand.Execute: Integer;
+function TRepoCloneCommand.Execute(const Context: IExecutionContext): Integer;
 var
   URL, Path, Branch: string;  // Command parameters
   Depth: string;             // Clone depth option
@@ -103,20 +103,20 @@ begin
   Result := 0;  // Default to success
 
   // URL is required - exit with error if missing
-  if not GetParameterValue('--url', URL) then
+  if not Context.TryGetOption('--url', URL) then
   begin
     TConsole.WriteErrorLn('Error: URL is required', ccRed);
     Exit(1);  // Return error code
   end;
 
   // Get optional parameters with defaults
-  if not GetParameterValue('--path', Path) then
+  if not Context.TryGetOption('--path', Path) then
     Path := ExtractFileName(URL);  // Use repo name from URL
 
-  if not GetParameterValue('--branch', Branch) then
+  if not Context.TryGetOption('--branch', Branch) then
     Branch := 'main';  // Default to main branch
 
-  if not GetParameterValue('--depth', Depth) then
+  if not Context.TryGetOption('--depth', Depth) then
     Depth := 'full';  // Default to full clone
 
   // Display operation details in color
@@ -129,20 +129,20 @@ end;
 
 { TRemoteAddCommand implementation
   Adds a new remote with name and URL }
-function TRemoteAddCommand.Execute: Integer;
+function TRemoteAddCommand.Execute(const Context: IExecutionContext): Integer;
 var
   RemoteName, RemoteURL: string;
 begin
   Result := 0;
 
   // Both name and URL are required
-  if not GetParameterValue('--name', RemoteName) then
+  if not Context.TryGetOption('--name', RemoteName) then
   begin
     TConsole.WriteErrorLn('Error: Remote name is required', ccRed);
     Exit(1);
   end;
 
-  if not GetParameterValue('--url', RemoteURL) then
+  if not Context.TryGetOption('--url', RemoteURL) then
   begin
     TConsole.WriteErrorLn('Error: Remote URL is required', ccRed);
     Exit(1);
@@ -156,14 +156,14 @@ end;
 
 { TRemoteRemoveCommand implementation
   Removes a remote by name }
-function TRemoteRemoveCommand.Execute: Integer;
+function TRemoteRemoveCommand.Execute(const Context: IExecutionContext): Integer;
 var
   RemoteName: string;
 begin
   Result := 0;
 
   // Name is required
-  if not GetParameterValue('--name', RemoteName) then
+  if not Context.TryGetOption('--name', RemoteName) then
   begin
     TConsole.WriteErrorLn('Error: Remote name is required', ccRed);
     Exit(1);

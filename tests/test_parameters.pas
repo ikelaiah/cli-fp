@@ -50,14 +50,13 @@ begin
   try
     Cmd.AddStringParameter('-r', '--required', 'Required parameter', True);
     App.RegisterCommand(Cmd);
-    App.CurrentCommand := Cmd;
 
     // Test without providing required parameter
-    AssertFalse('Should fail validation without required parameter', App.TestValidateCommand);
+    AssertEquals('Should fail validation without required parameter', 1, App.Run(['test']));
 
     // Test with required parameter
-    App.ParsedParams.Values['--required'] := 'value';
-    AssertTrue('Should pass validation with required parameter', App.TestValidateCommand);
+    AssertEquals('Should pass validation with required parameter', 0,
+      App.Run(['test', '--required', 'value']));
   finally
     App.Free;
   end;
@@ -74,11 +73,10 @@ begin
   try
     Cmd.AddStringParameter('-d', '--default', 'Parameter with default', False, 'default-value');
     App.RegisterCommand(Cmd);
-    App.CurrentCommand := Cmd;
-    Cmd.SetParsedParams(App.ParsedParams);
+    AssertEquals(0, App.Run(['test']));
 
     // Test getting default value when not provided
-    AssertTrue('Should get default value', Cmd.TestGetParameterValue('--default', Value));
+    AssertTrue('Should get default value', Cmd.LastContext.TryGetOption('--default', Value));
     AssertEquals('Default value should match', 'default-value', Value);
   finally
     App.Free;
@@ -139,67 +137,52 @@ begin
     Cmd.AddDateTimeParameter('-d', '--date', 'Date parameter');
     Cmd.AddArrayParameter('-t', '--tags', 'Tag list');
     App.RegisterCommand(Cmd);
-    App.CurrentCommand := Cmd;
 
     // Test integer validation
-    App.ParsedParams.Values['--integer'] := 'not-a-number';
-    AssertFalse('Should fail validation with invalid integer', App.TestValidateCommand);
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--integer'] := '42';
-    AssertTrue('Should pass validation with valid integer', App.TestValidateCommand);
+    AssertEquals('Should fail validation with invalid integer', 1,
+      App.Run(['test', '--integer', 'not-a-number']));
+    AssertEquals('Should pass validation with valid integer', 0,
+      App.Run(['test', '--integer', '42']));
 
     // Test float validation
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--float'] := 'not-a-float';
-    AssertFalse('Should fail validation with invalid float', App.TestValidateCommand);
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--float'] := '3.14';
-    AssertTrue('Should pass validation with valid float', App.TestValidateCommand);
+    AssertEquals('Should fail validation with invalid float', 1,
+      App.Run(['test', '--float', 'not-a-float']));
+    AssertEquals('Should pass validation with valid float', 0,
+      App.Run(['test', '--float', '3.14']));
 
     // Test boolean flag validation
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--bool'] := 'not-a-bool';
-    AssertFalse('Should fail validation with invalid boolean', App.TestValidateCommand);
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--bool'] := 'true';
-    AssertTrue('Should pass validation with valid boolean', App.TestValidateCommand);
+    AssertEquals('Should fail validation with invalid boolean', 1,
+      App.Run(['test', '--bool', 'not-a-bool']));
+    AssertEquals('Should pass validation with valid boolean', 0,
+      App.Run(['test', '--bool', 'true']));
 
     // Test explicit boolean validation
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--explicit-bool'] := 'not-a-bool';
-    AssertFalse('Should fail validation with invalid boolean', App.TestValidateCommand);
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--explicit-bool'] := 'true';
-    AssertTrue('Should pass validation with valid boolean', App.TestValidateCommand);
+    AssertEquals('Should fail validation with invalid boolean', 1,
+      App.Run(['test', '--explicit-bool', 'not-a-bool']));
+    AssertEquals('Should pass validation with valid boolean', 0,
+      App.Run(['test', '--explicit-bool', 'true']));
 
     // Test URL validation
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--url'] := 'not-a-url';
-    AssertFalse('Should fail validation with invalid URL', App.TestValidateCommand);
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--url'] := 'https://example.com';
-    AssertTrue('Should pass validation with valid URL', App.TestValidateCommand);
+    AssertEquals('Should fail validation with invalid URL', 1,
+      App.Run(['test', '--url', 'not-a-url']));
+    AssertEquals('Should pass validation with valid URL', 0,
+      App.Run(['test', '--url', 'https://example.com']));
 
     // Test enum validation
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--level'] := 'invalid-level';
-    AssertFalse('Should fail validation with invalid enum value', App.TestValidateCommand);
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--level'] := 'debug';
-    AssertTrue('Should pass validation with valid enum value', App.TestValidateCommand);
+    AssertEquals('Should fail validation with invalid enum value', 1,
+      App.Run(['test', '--level', 'invalid-level']));
+    AssertEquals('Should pass validation with valid enum value', 0,
+      App.Run(['test', '--level', 'debug']));
 
     // Test datetime validation
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--date'] := 'not-a-date';
-    AssertFalse('Should fail validation with invalid datetime', App.TestValidateCommand);
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--date'] := '2024-01-01 12:00';
-    AssertTrue('Should pass validation with valid datetime', App.TestValidateCommand);
+    AssertEquals('Should fail validation with invalid datetime', 1,
+      App.Run(['test', '--date', 'not-a-date']));
+    AssertEquals('Should pass validation with valid datetime', 0,
+      App.Run(['test', '--date', '2024-01-01 12:00']));
 
     // Test array validation
-    App.ParsedParams.Clear;
-    App.ParsedParams.Values['--tags'] := 'tag1,tag2,tag3';
-    AssertTrue('Should pass validation with valid array', App.TestValidateCommand);
+    AssertEquals('Should pass validation with valid array', 0,
+      App.Run(['test', '--tags', 'tag1,tag2,tag3']));
   finally
     App.Free;
   end;
@@ -224,9 +207,9 @@ begin
     Cmd.AddDateTimeParameter('-d', '--when', 'When to run', True);
     App.RegisterCommand(Cmd);
     AssertEquals('The documented date-time format should validate', 0,
-      App.TestExecute(MakeArgs(['date', '--when=2024-01-01 12:00'])));
+      App.Run(['date', '--when=2024-01-01 12:00']));
     AssertEquals('Date-time values with seconds should remain accepted', 0,
-      App.TestExecute(MakeArgs(['date', '--when=2024-01-01 12:00:30'])));
+      App.Run(['date', '--when=2024-01-01 12:00:30']));
     AssertEquals('Date separator should remain caller-owned', '.',
       FormatSettings.DateSeparator);
     AssertEquals('Short date format should remain caller-owned', 'dd.mm.yyyy',
@@ -315,7 +298,7 @@ begin
     Cmd.AddEnumParameter('-m', '--mode', 'Mode', 'normal mode|fast mode');
     App.RegisterCommand(Cmd);
     AssertEquals('Enum values containing spaces should validate', 0,
-      App.TestExecute(MakeArgs(['test', '--mode', 'normal mode'])));
+      App.Run(['test', '--mode', 'normal mode']));
   finally
     App.Free;
   end;
@@ -324,36 +307,34 @@ end;
 procedure TParameterTests.Test_10_1_DirectParameterLookupIsCaseInsensitive;
 var
   Cmd: TTestCommand;
-  Parsed: TStringList;
+  App: TCLIApplication;
   Value: string;
 begin
   Cmd := TTestCommand.Create('test', 'Test command');
-  Parsed := TStringList.Create;
+  App := TCLIApplication.Create('TestApp', '2');
   try
-    Parsed.CaseSensitive := False;
-    Parsed.Add('-n=Ada');
     Cmd.AddStringParameter('-n', '--name', 'Name');
-    Cmd.SetParsedParams(Parsed);
+    App.RegisterCommand(Cmd);
+    AssertEquals(0, App.Run(['test', '-n', 'Ada']));
 
     AssertTrue('Direct lookup should find an exact long flag',
-      Cmd.TestGetParameterValue('--name', Value));
+      Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('Exact long lookup should return its value', 'Ada', Value);
     AssertTrue('Direct lookup should ignore long flag case',
-      Cmd.TestGetParameterValue('--NAME', Value));
+      Cmd.LastContext.TryGetOption('--NAME', Value));
     AssertEquals('Case-insensitive long lookup should return its value',
       'Ada', Value);
     AssertTrue('Direct lookup should ignore short flag case',
-      Cmd.TestGetParameterValue('-N', Value));
+      Cmd.LastContext.TryGetOption('-N', Value));
     AssertEquals('Case-insensitive short lookup should return its value',
       'Ada', Value);
 
     Value := 'stale';
     AssertFalse('Missing direct lookup should return False',
-      Cmd.TestGetParameterValue('--missing', Value));
+      Cmd.LastContext.TryGetOption('--missing', Value));
     AssertEquals('Missing direct lookup should clear its output', '', Value);
   finally
-    Parsed.Free;
-    Cmd.Free;
+    App.Free;
   end;
 end;
 
@@ -370,21 +351,21 @@ begin
     App.RegisterCommand(Cmd);
 
     AssertEquals('Bare Boolean presence remains accepted in 1.x', 0,
-      App.TestExecute(MakeArgs(['test', '--bool'])));
+      App.Run(['test', '--bool']));
     AssertTrue('Bare Boolean presence should have a value',
-      Cmd.TestGetParameterValue('--bool', Value));
+      Cmd.LastContext.TryGetOption('--bool', Value));
     AssertEquals('Bare Boolean presence normalizes to true', 'true', Value);
 
     AssertEquals('Explicit Boolean true remains accepted', 0,
-      App.TestExecute(MakeArgs(['test', '--bool', 'true'])));
+      App.Run(['test', '--bool', 'true']));
     AssertTrue('Explicit true should be available',
-      Cmd.TestGetParameterValue('--bool', Value));
+      Cmd.LastContext.TryGetOption('--bool', Value));
     AssertEquals('Explicit true remains true', 'true', Value);
 
     AssertEquals('Explicit Boolean false remains accepted', 0,
-      App.TestExecute(MakeArgs(['test', '--bool', 'false'])));
+      App.Run(['test', '--bool', 'false']));
     AssertTrue('Explicit false should be available',
-      Cmd.TestGetParameterValue('--bool', Value));
+      Cmd.LastContext.TryGetOption('--bool', Value));
     AssertEquals('Explicit false remains false', 'false', Value);
   finally
     App.Free;

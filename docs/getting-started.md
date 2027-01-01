@@ -8,7 +8,7 @@ complete program below is also the repository's
 [QuickStartDemo](https://github.com/ikelaiah/cli-fp/tree/main/examples/QuickStartDemo),
 which is compiled by the Windows and Linux example smoke checks.
 
-The program follows the normal 1.x ownership model: `THelloCommand`
+The program follows the normal ownership model: `THelloCommand`
 descends from `TBaseCommand`, `Main` is its instance and owns `--name`, and
 `App` is the `ICLIApplication` that parses the invocation and calls
 `Main.Execute`.
@@ -24,14 +24,14 @@ uses
 type
   THelloCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function THelloCommand.Execute: Integer;
+function THelloCommand.Execute(const Context: IExecutionContext): Integer;
 var
   PersonName: string;
 begin
-  if not GetParameterValue('--name', PersonName) then
+  if not Context.TryGetOption('--name', PersonName) then
     PersonName := 'World';
   WriteLn('Hello, ', PersonName, '!');
   Result := 0;

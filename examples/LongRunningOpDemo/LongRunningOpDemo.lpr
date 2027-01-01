@@ -50,10 +50,10 @@ type
       const Verbose: Boolean);
   public
     { Main execution method for the command }
-    function Execute: integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-  function TProcessCommand.Execute: integer;
+  function TProcessCommand.Execute(const Context: IExecutionContext): Integer;
   var
     Files: TStringList;
     Progress: IProgressIndicator;
@@ -69,25 +69,25 @@ type
     Tags := TStringList.Create;
     try
       // The framework supplies these declared defaults when the options are absent.
-      GetParameterValue('--verbose', VerboseStr);
+      Context.TryGetOption('--verbose', VerboseStr);
       Verbose := SameText(VerboseStr, 'true');
-      GetParameterValue('--count', CountStr);
+      Context.TryGetOption('--count', CountStr);
       FileCount := StrToInt(CountStr);
 
       // Get path parameters
-      if not GetParameterValue('--input', InputDir) then
+      if not Context.TryGetOption('--input', InputDir) then
       begin
         TConsole.WriteErrorLn('Error: Input directory is required', ccRed);
         Exit(1);
       end;
       
-      if not GetParameterValue('--output', OutputDir) then
+      if not Context.TryGetOption('--output', OutputDir) then
         OutputDir := InputDir;  // Default to input directory
 
       // --log-level supplies its declared "info" default when it is absent.
-      GetParameterValue('--log-level', LogLevelStr);
+      Context.TryGetOption('--log-level', LogLevelStr);
       
-      if GetParameterValue('--tags', TagsStr) then
+      if Context.TryGetOption('--tags', TagsStr) then
       begin
         Tags.Delimiter := ',';
         Tags.StrictDelimiter := True;
@@ -95,7 +95,7 @@ type
       end;
 
       // API key is sensitive - don't log it
-      GetParameterValue('--api-key', ApiKeyStr);
+      Context.TryGetOption('--api-key', ApiKeyStr);
 
       // Show configuration
       TConsole.WriteLn('Configuration:', ccCyan);

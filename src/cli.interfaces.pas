@@ -5,7 +5,7 @@ unit CLI.Interfaces;
 interface
 
 uses
-  Classes, SysUtils;
+  SysUtils;
 
 type
   { Parameter types that can be used in command-line arguments }
@@ -24,14 +24,29 @@ type
 
   { Forward declarations for circular references }
   ICommand = interface;
-  ICommandParameterReceiver = interface;
   ICommandParameter = interface;
   ICLIApplication = interface;
   IProgressIndicator = interface;
 
+  { Slot metadata is reserved for positional support. Alpha 1 returns no slots. }
+  TArgumentSpec = record
+    Name, Description: string;
+    ParamType: TParameterType;
+    Required, Variadic: Boolean;
+    AllowedValues: string;
+  end;
+
+  { Immutable input for one successful dispatch. }
+  IExecutionContext = interface
+    ['{A4EFFEDD-E8FD-4D2E-BBEA-FFD118CF7492}']
+    function TryGetOption(const Flag: string; out Value: string): Boolean;
+    function ArgumentCount: Integer;
+    function ArgumentAt(Index: Integer): string;
+  end;
+
   { Command interface - Represents a CLI command or subcommand }
   ICommand = interface
-    ['{D6F6D6D0-5C5C-4B5B-9B5B-5B5B5B5B5B5B}']
+    ['{5A4F0BCC-6290-43C2-AD99-EFAEAFC84A71}']
     { Returns the command name as used in the CLI (e.g., 'clone' in 'git clone') }
     function GetName: string;
     
@@ -46,9 +61,12 @@ type
       @returns Array of ICommand representing nested subcommands }
     function GetSubCommands: specialize TArray<ICommand>;
     
+    function GetArguments: specialize TArray<TArgumentSpec>;
+    property Arguments: specialize TArray<TArgumentSpec> read GetArguments;
+
     { Executes the command with current parameters
       @returns Integer exit code (0 for success, non-zero for error) }
-    function Execute: Integer;
+    function Execute(const Context: IExecutionContext): Integer;
     
     { Command name as used in CLI }
     property Name: string read GetName;
@@ -61,14 +79,6 @@ type
     
     { Nested subcommands }
     property SubCommands: specialize TArray<ICommand> read GetSubCommands;
-  end;
-
-  { Optional command capability used to receive parameters parsed by the
-    application. Commands that do not need framework-managed parameter access
-    can implement ICommand without implementing this interface. }
-  ICommandParameterReceiver = interface
-    ['{D6F6D6D3-5C5C-4B5B-9B5B-5B5B5B5B5B5B}']
-    procedure SetParsedParams(const Params: TStringList);
   end;
 
   { Command parameter interface - Represents a single command-line parameter }
@@ -135,7 +145,7 @@ type
 
   { CLI application interface - Main application controller }
   ICLIApplication = interface
-    ['{D6F6D6D2-5C5C-4B5B-9B5B-5B5B5B5B5B5B}']
+    ['{070F9AB7-3553-42E4-8F6F-72CC48C3A2A2}']
     { Registers a command with the application
       @param Command The command to register
       @raises Exception if command with same name already exists }
@@ -144,6 +154,8 @@ type
     { Executes the application, parsing command line and running appropriate command
       @returns Integer exit code (0 for success, non-zero for error) }
     function Execute: Integer;
+    { Arguments exclude the executable name. }
+    function Run(const Args: array of string): Integer;
   end;
 
 implementation
