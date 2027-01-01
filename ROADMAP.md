@@ -9,11 +9,10 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 ## v2.0.0 — Make Execution State Explicit
 
-Review the [proposed execution context and migration plan](docs/decisions/ADR-003-execution-context.md).
+Alpha.1 introduces `Run` and a read-only context per dispatch. See the
+[accepted execution context and migration plan](docs/decisions/ADR-003-execution-context.md).
 
 - Design positional arguments and the `--` terminator together.
-- Give commands an explicit execution context; remove the shared parsed-value
-  list.
 - Remove test-only methods and mutable state from `TCLIApplication`.
 - Remove APIs deprecated in 1.x, including completion callbacks.
 - Reserve `-h` and `--help` at registration.

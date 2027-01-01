@@ -11,8 +11,8 @@ type
   TReleaseCommand = class(TBaseCommand)
   public
     Executions: Integer;
-    function Execute: Integer; override;
-    function ReadValue(const Flag: string; out Value: string): Boolean;
+    LastContext: IExecutionContext;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
   TRelease161Tests = class(TTestCase)
@@ -45,15 +45,11 @@ begin
   for I := 0 to High(Values) do Result[I] := Values[I];
 end;
 
-function TReleaseCommand.Execute: Integer;
+function TReleaseCommand.Execute(const Context: IExecutionContext): Integer;
 begin
+  LastContext := Context;
   Inc(Executions);
   Result := 0;
-end;
-
-function TReleaseCommand.ReadValue(const Flag: string; out Value: string): Boolean;
-begin
-  Result := GetParameterValue(Flag, Value);
 end;
 
 procedure TRelease161Tests.CheckVersion(const Scope: Integer);
@@ -176,7 +172,7 @@ begin
         AssertEquals('Value execution scope ' + IntToStr(Scope), 0,
           App.TestExecuteAndCapture(Args, Captured));
         AssertTrue('Value available scope ' + IntToStr(Scope) + ' ' + Expected,
-          Cmd.ReadValue('--name', Actual));
+          Cmd.LastContext.TryGetOption('--name', Actual));
         AssertEquals('Value preserved scope ' + IntToStr(Scope), Expected, Actual);
         AssertEquals('Not a version request', 0, Pos('ReleaseFixture version', Captured.Text));
       end;
@@ -195,10 +191,10 @@ begin
   App := TCLIApplication.Create('ReleaseFixture', '1.6.1');
   try
     App.RegisterCommand(Cmd);
-    AssertEquals('Execute succeeds', 0, App.TestExecute(ArgsOf(Args)));
-    AssertTrue(Cmd.ReadValue('--name', Value));
+    AssertEquals('Execute succeeds', 0, App.Run(ArgsOf(Args)));
+    AssertTrue(Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('Long lookup returns last occurrence', 'Bob', Value);
-    AssertTrue(Cmd.ReadValue('-N', Value));
+    AssertTrue(Cmd.LastContext.TryGetOption('-N', Value));
     AssertEquals('Case-insensitive short lookup agrees', 'Bob', Value);
   finally App.Free; end;
 end;
@@ -228,15 +224,15 @@ begin
   try
     App.RegisterCommand(Cmd);
     AssertEquals('Winning valid value overrides earlier invalid', 0,
-      App.TestExecute(ArgsOf(['measure', '--count=invalid', '-C', '-3'])));
-    AssertTrue(Cmd.ReadValue('--count', Value));
+      App.Run(['measure', '--count=invalid', '-C', '-3']));
+    AssertTrue(Cmd.LastContext.TryGetOption('--count', Value));
     AssertEquals('-3', Value);
     AssertEquals('Winning invalid value fails validation', 1,
-      App.TestExecute(ArgsOf(['measure', '--count=3', '-c', 'invalid'])));
+      App.Run(['measure', '--count=3', '-c', 'invalid']));
     AssertEquals('Failed validation skips execution', 1, Cmd.Executions);
     AssertEquals('Separated negative value remains supported', 0,
-      App.TestExecute(ArgsOf(['measure', '-c', '1', '--count', '-4'])));
-    AssertTrue(Cmd.ReadValue('-c', Value));
+      App.Run(['measure', '-c', '1', '--count', '-4']));
+    AssertTrue(Cmd.LastContext.TryGetOption('-c', Value));
     AssertEquals('-4', Value);
   finally App.Free; end;
 end;
@@ -256,7 +252,7 @@ begin
     AssertEquals('Earlier secret redacted', 0, Pos('first-secret', Captured.Text));
     AssertEquals('Winning secret redacted', 0, Pos('last-secret', Captured.Text));
     AssertTrue('Redaction visible', Pos('[REDACTED]', Captured.Text) > 0);
-    AssertTrue(Cmd.ReadValue('--password', Value));
+    AssertTrue(Cmd.LastContext.TryGetOption('--password', Value));
     AssertEquals('Last password retrieved', 'last-secret', Value);
   finally Captured.Free; App.Free; end;
 end;
@@ -270,17 +266,17 @@ begin
   App := TCLIApplication.Create('ReleaseFixture', '1.6.1');
   try
     App.RegisterCommand(Cmd);
-    AssertEquals(0, App.TestExecute(ArgsOf(['values', '-n', 'earlier',
-      '--NAME=', '-d', 'earlier', '--DEFAULT='])));
-    AssertFalse('Winning empty value suppresses earlier alias', Cmd.ReadValue('-n', Value));
+    AssertEquals(0, App.Run(['values', '-n', 'earlier',
+      '--NAME=', '-d', 'earlier', '--DEFAULT=']));
+    AssertFalse('Winning empty value suppresses earlier alias', Cmd.LastContext.TryGetOption('-n', Value));
     AssertEquals('', Value);
-    AssertTrue('Winning empty value uses registered default', Cmd.ReadValue('-d', Value));
+    AssertTrue('Winning empty value uses registered default', Cmd.LastContext.TryGetOption('-d', Value));
     AssertEquals('fallback', Value);
-    AssertEquals(0, App.TestExecute(ArgsOf(['values', '--name=earlier',
-      '-N', '', '--default=earlier', '-D', ''])));
-    AssertFalse('Winning empty short value suppresses earlier alias', Cmd.ReadValue('--name', Value));
+    AssertEquals(0, App.Run(['values', '--name=earlier',
+      '-N', '', '--default=earlier', '-D', '']));
+    AssertFalse('Winning empty short value suppresses earlier alias', Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('', Value);
-    AssertTrue('Winning empty short value uses default', Cmd.ReadValue('--default', Value));
+    AssertTrue('Winning empty short value uses default', Cmd.LastContext.TryGetOption('--default', Value));
     AssertEquals('fallback', Value);
   finally App.Free; end;
 end;
@@ -296,24 +292,24 @@ begin
   App := TCLIApplication.Create('ReleaseFixture', '1.6.1');
   try
     App.RegisterCommand(Cmd);
-    AssertEquals(0, App.TestExecute(ArgsOf(['values'])));
+    AssertEquals(0, App.Run(['values']));
     Value := 'sentinel';
-    AssertFalse('Omitted Boolean without default reports false', Cmd.ReadValue('--bool', Value));
+    AssertFalse('Omitted Boolean without default reports false', Cmd.LastContext.TryGetOption('--bool', Value));
     AssertEquals('False result can carry Boolean false', 'false', Value);
-    AssertTrue('Omitted flag has default', Cmd.ReadValue('--flag', Value));
+    AssertTrue('Omitted flag has default', Cmd.LastContext.TryGetOption('--flag', Value));
     AssertEquals('false', Value);
-    AssertFalse('Omitted string without default', Cmd.ReadValue('--name', Value));
+    AssertFalse('Omitted string without default', Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('', Value);
-    AssertTrue('Default exists without explicit option', Cmd.ReadValue('--default', Value));
+    AssertTrue('Default exists without explicit option', Cmd.LastContext.TryGetOption('--default', Value));
     AssertEquals('fallback', Value);
-    AssertEquals(0, App.TestExecute(ArgsOf(['values', '--name=', '--default=', '--bool', '--flag=false'])));
-    AssertFalse('Empty string without default', Cmd.ReadValue('--name', Value));
+    AssertEquals(0, App.Run(['values', '--name=', '--default=', '--bool', '--flag=false']));
+    AssertFalse('Empty string without default', Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('', Value);
-    AssertTrue('Empty string falls back to default', Cmd.ReadValue('--default', Value));
+    AssertTrue('Empty string falls back to default', Cmd.LastContext.TryGetOption('--default', Value));
     AssertEquals('fallback', Value);
-    AssertTrue('Bare Boolean accepted', Cmd.ReadValue('--bool', Value));
+    AssertTrue('Bare Boolean accepted', Cmd.LastContext.TryGetOption('--bool', Value));
     AssertEquals('true', Value);
-    AssertTrue('Flag accepts explicit false', Cmd.ReadValue('--flag', Value));
+    AssertTrue('Flag accepts explicit false', Cmd.LastContext.TryGetOption('--flag', Value));
     AssertEquals('false', Value);
   finally App.Free; end;
 end;

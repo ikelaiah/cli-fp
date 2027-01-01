@@ -60,15 +60,14 @@ end;
 
 procedure TApplicationTests.Test_1_3_RegisterCommand;
 var
-  Cmd: ICommand;
+  Snapshot: specialize TArray<ICommand>;
 begin
-  Cmd := TTestCommand.Create('test', 'Test command');
-  try
-    FApp.RegisterCommand(Cmd);
-    AssertTrue('Command should be registered', (FApp as TCLIApplication).Commands.Count > 0);
-  finally
-    Cmd := nil;
-  end;
+  FApp.RegisterCommand(TTestCommand.Create('test', 'Test command'));
+  Snapshot := (FApp as TCLIApplication).Commands;
+  AssertEquals(1, Length(Snapshot));
+  Snapshot[0] := nil;
+  AssertEquals('Editing a snapshot should leave the command registered', 0,
+    FApp.Run(['test']));
 end;
 
 procedure TApplicationTests.Test_1_4_DuplicateCommand;

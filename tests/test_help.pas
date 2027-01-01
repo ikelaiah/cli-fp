@@ -185,9 +185,11 @@ begin
       App.TestExecuteAndCapture(MakeArgs(['--help', 'extra']), Output));
     AssertTrue('Global help should still be shown with extra arguments',
       Pos('Usage:', Output.Text) > 0);
+    AssertFalse(Assigned(Cmd.LastContext));
+    AssertEquals(0, App.Run(['test']));
     Value := 'stale';
     AssertFalse('Missing command parameter should report a miss',
-      Cmd.TestGetParameterValue('--missing', Value));
+      Cmd.LastContext.TryGetOption('--missing', Value));
     AssertEquals('Missing parameter lookup should clear the out value', '', Value);
   finally
     Output.Free;

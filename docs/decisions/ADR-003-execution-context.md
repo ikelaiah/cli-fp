@@ -1,15 +1,16 @@
 # ADR-003 — Give each command invocation its own execution context
 
-**Status** Proposed for v2.0. The examples below describe the proposed API.
-For released behaviour see the [1.x execution flow](../technical-docs.md#execution-flow).
+**Status** Accepted for v2.0 in [#67](https://github.com/ikelaiah/cli-fp/pull/67).
+Alpha.1 implements context and dispatch. Later steps are planned.
+See the [1.x execution flow](https://github.com/ikelaiah/cli-fp/blob/v1.10.0/docs/technical-docs.md#execution-flow).
 
-## Decision to review
+## Decision
 
 Pass a read-only, reference-counted `IExecutionContext` to every command.
 Keep command definitions reusable. Make the application responsible for
 selection, validation and dispatch, as in [ADR-001](ADR-001-application-facade-and-completion-scripts.md).
 
-Today [TCLIApplication](../../src/cli.application.pas) hands a mutable list
+In 1.x [TCLIApplication](../../src/cli.application.pas) hands a mutable list
 to a command before validation. [TBaseCommand](../../src/cli.command.pas)
 keeps a borrowed reference. The next call clears that same list, even when
 it only displays help. After the application is freed the reference can

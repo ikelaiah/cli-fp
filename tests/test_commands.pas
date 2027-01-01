@@ -39,13 +39,19 @@ type
   private
     FExecuteCount: Integer;
   public
+    function GetArguments: specialize TArray<TArgumentSpec>;
     function GetName: string;
     function GetDescription: string;
     function GetParameters: specialize TArray<ICommandParameter>;
     function GetSubCommands: specialize TArray<ICommand>;
-    function Execute: Integer;
+    function Execute(const Context: IExecutionContext): Integer;
     property ExecuteCount: Integer read FExecuteCount;
   end;
+
+function TInterfaceOnlyCommand.GetArguments: specialize TArray<TArgumentSpec>;
+begin
+  Result := nil;
+end;
 
 function TInterfaceOnlyCommand.GetName: string;
 begin
@@ -67,9 +73,10 @@ begin
   Result := nil;
 end;
 
-function TInterfaceOnlyCommand.Execute: Integer;
+function TInterfaceOnlyCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   Inc(FExecuteCount);
+  if Context = nil then Exit(1);
   Result := 23;
 end;
 
@@ -113,13 +120,38 @@ begin
   end;
 end;
 
+type
+  TFakeContext = class(TInterfacedObject, IExecutionContext)
+    function TryGetOption(const Flag: string; out Value: string): Boolean;
+    function ArgumentCount: Integer;
+    function ArgumentAt(Index: Integer): string;
+  end;
+
+function TFakeContext.TryGetOption(const Flag: string; out Value: string): Boolean;
+begin
+  Result := Flag = '--name';
+  if Result then Value := 'Ada' else Value := '';
+end;
+
+function TFakeContext.ArgumentCount: Integer;
+begin
+  Result := 0;
+end;
+
+function TFakeContext.ArgumentAt(Index: Integer): string;
+begin
+  Result := '';
+  raise ERangeError.Create('No arguments');
+end;
+
 procedure TCommandTests.Test_2_4_CommandExecution;
 var
-  Cmd: TTestCommand;
+  Cmd: TRecordingCommand;
 begin
-  Cmd := TTestCommand.Create('test', 'Test command');
+  Cmd := TRecordingCommand.Create('test', 'Test command');
   try
-    AssertEquals('Command should execute successfully', 0, Cmd.Execute);
+    AssertEquals('Command should execute successfully', 0, Cmd.Execute(TFakeContext.Create));
+    AssertEquals('Ada', Cmd.LastName);
   finally
     Cmd.Free;
   end;
@@ -154,7 +186,7 @@ begin
   try
     App.RegisterCommand(Command);
     AssertEquals('Interface-only command exit code should be returned', 23,
-      App.TestExecute(MakeArgs(['standalone'])));
+      App.Run(['standalone']));
     AssertEquals('Interface-only command should execute once', 1,
       Cmd.ExecuteCount);
   finally
@@ -184,7 +216,7 @@ begin
   App := TCLIApplication.Create('TestApp', '1.3.0', Root);
   try
     AssertEquals('Root execution should succeed', 0,
-      App.TestExecute(MakeArgs([])));
+      App.Run([]));
     AssertEquals('Root command should execute once', 1, Root.ExecuteCount);
   finally
     App.Free;
@@ -201,7 +233,7 @@ begin
   App := TCLIApplication.Create('TestApp', '1.3.0', Root);
   try
     AssertEquals('Root execution with parameters should succeed', 0,
-      App.TestExecute(MakeArgs(['--name', 'Gus'])));
+      App.Run(['--name', 'Gus']));
     AssertEquals('Root command should execute once', 1, Root.ExecuteCount);
     AssertEquals('Root command should receive its parameter', 'Gus',
       Root.LastName);
@@ -221,7 +253,7 @@ begin
   try
     App.RegisterCommand(Named);
     AssertEquals('Named command execution should succeed', 0,
-      App.TestExecute(MakeArgs(['named'])));
+      App.Run(['named']));
     AssertEquals('Root command should not execute', 0, Root.ExecuteCount);
     AssertEquals('Named command should execute once', 1, Named.ExecuteCount);
   finally
@@ -238,7 +270,7 @@ begin
   App := TCLIApplication.Create('TestApp', '1.3.0', Root);
   try
     AssertEquals('Global help should succeed', 0,
-      App.TestExecute(MakeArgs(['--help'])));
+      App.Run(['--help']));
     AssertEquals('Global help should not execute the root command', 0,
       Root.ExecuteCount);
   finally
@@ -256,7 +288,7 @@ begin
   App := TCLIApplication.Create('TestApp', '1.3.0', Root);
   try
     AssertEquals('Invalid root parameter should fail', 1,
-      App.TestExecute(MakeArgs(['--count', 'not-a-number'])));
+      App.Run(['--count', 'not-a-number']));
     AssertEquals('Invalid parameters should prevent root execution', 0,
       Root.ExecuteCount);
   finally
@@ -266,14 +298,16 @@ end;
 
 procedure TCommandTests.Test_7_8_NoRootPreservesEmptyArgumentBehavior;
 var
+  Cmd: TRecordingCommand;
   App: TCLIApplication;
 begin
   App := TCLIApplication.Create('TestApp', '1.3.0');
   try
+    Cmd := TRecordingCommand.Create('test', 'Named command');
+    App.RegisterCommand(Cmd);
     AssertEquals('Empty execution without a root command should show help', 0,
-      App.TestExecute(MakeArgs([])));
-    AssertFalse('No command should be selected without a root command',
-      Assigned(App.CurrentCommand));
+      App.Run([]));
+    AssertEquals(0, Cmd.ExecuteCount);
   finally
     App.Free;
   end;

@@ -23,14 +23,14 @@ type
     Inherits from TBaseCommand to get basic command functionality }
   TGreetCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
 { Implementation of the TGreetCommand.Execute method
   Returns:
     0 for successful execution
     non-zero for errors }
-function TGreetCommand.Execute: Integer;
+function TGreetCommand.Execute(const Context: IExecutionContext): Integer;
 var
   NameValue: string;     // Name to greet (from --name parameter)
   CountValue: string;    // Raw count value (from --count parameter)
@@ -41,15 +41,14 @@ begin
   Result := 0;  // Initialize to success
 
   { Get the name parameter value
-    If not provided, default to 'World'
-    GetParameterValue is inherited from TBaseCommand }
-  if not GetParameterValue('--name', NameValue) then
+    If not provided, default to 'World' }
+  if not Context.TryGetOption('--name', NameValue) then
     NameValue := 'World';
 
   { Get and convert the count parameter
     If not provided or invalid, default to 1
     StrToIntDef safely converts string to integer with a default value }
-  if not GetParameterValue('--count', CountValue) then
+  if not Context.TryGetOption('--count', CountValue) then
     Count := 1
   else
     Count := StrToIntDef(CountValue, 1);

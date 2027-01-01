@@ -5,7 +5,7 @@ Short, supported recipes for common `cli-fp` tasks. Start with
 
 ## The command model used by every recipe
 
-Normal cli-fp 1.x applications are class-based. You define a descendant, create
+Typical cli-fp applications are class-based. You define a descendant, create
 an object of that class, register its options on that object, then register the
 object with the application:
 
@@ -24,19 +24,19 @@ registers its `Greet` instance.
 
 ```pascal
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 type
   TGreetCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function TGreetCommand.Execute: Integer;
+function TGreetCommand.Execute(const Context: IExecutionContext): Integer;
 var
   PersonName: string;
 begin
-  if not GetParameterValue('--name', PersonName) then
+  if not Context.TryGetOption('--name', PersonName) then
     PersonName := 'World';
   WriteLn('Hello, ', PersonName, '!');
   Result := 0;
@@ -179,17 +179,17 @@ registered on the `Greet` instance above; it needs `SysUtils` for
 `TryStrToInt` and `SameText`.
 
 ```pascal
-function TGreetCommand.Execute: Integer;
+function TGreetCommand.Execute(const Context: IExecutionContext): Integer;
 var
   RawCount: string;
   RawVerbose: string;
   Count: Integer;
 begin
-  if GetParameterValue('--count', RawCount) and
+  if Context.TryGetOption('--count', RawCount) and
      TryStrToInt(RawCount, Count) then
     WriteLn('Count: ', Count);
 
-  if GetParameterValue('--verbose', RawVerbose) and
+  if Context.TryGetOption('--verbose', RawVerbose) and
      SameText(RawVerbose, 'true') then
     WriteLn('Verbose mode');
 
@@ -197,8 +197,7 @@ begin
 end;
 ```
 
-`GetParameterValue` is protected, so it belongs in the command class—not the
-program setup. Values remain strings after validation; use `TryStrToFloat` for
+Call `Context.TryGetOption` inside the handler. Values remain strings after validation; use `TryStrToFloat` for
 a float, using the same locale as validation. An absent `AddFlag` normally
 supplies `'false'` and returns `True` because a default exists. The Boolean
 result is not a presence indicator: an omitted Boolean with no default returns
@@ -215,11 +214,11 @@ being registered with the application. This optional registration lets the
 method return 1 itself when the file value is missing:
 
 ```pascal
-function TCheckCommand.Execute: Integer;
+function TCheckCommand.Execute(const Context: IExecutionContext): Integer;
 var
   InputFile: string;
 begin
-  if not GetParameterValue('--file', InputFile) then
+  if not Context.TryGetOption('--file', InputFile) then
     Exit(1);
   WriteLn('Checking ', InputFile);
   Result := 0;
@@ -250,7 +249,7 @@ This complete **`Execute`-method fragment** belongs to a declared
 `CLI.Interfaces` and `CLI.Progress`:
 
 ```pascal
-function TDownloadCommand.Execute: Integer;
+function TDownloadCommand.Execute(const Context: IExecutionContext): Integer;
 var
   Spinner: IProgressIndicator;
 begin
@@ -275,7 +274,7 @@ This complete **`Execute`-method fragment** belongs to a declared
 `CLI.Interfaces`, and `CLI.Progress`:
 
 ```pascal
-function TBatchCommand.Execute: Integer;
+function TBatchCommand.Execute(const Context: IExecutionContext): Integer;
 var
   Bar: IProgressIndicator;
   Index: Integer;

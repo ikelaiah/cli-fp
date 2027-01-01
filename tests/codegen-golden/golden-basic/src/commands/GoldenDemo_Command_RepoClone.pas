@@ -5,14 +5,14 @@ unit GoldenDemo_Command_RepoClone;
 interface
 
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 { User-owned stub created by cli-fp-gen. Safe to edit. }
 type
   TRepoCloneCommand = class(TBaseCommand)
   public
     constructor Create; reintroduce;
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
 implementation
@@ -22,14 +22,8 @@ begin
   inherited Create('clone', 'Clone repo');
 end;
 
-function TRepoCloneCommand.Execute: Integer;
+function TRepoCloneCommand.Execute(const Context: IExecutionContext): Integer;
 begin
-  if Length(SubCommands) > 0 then
-  begin
-    ShowHelp;
-    Exit(0);
-  end;
-
   WriteLn('TODO: Implement command "repo/clone"');
   Result := 0;
 end;

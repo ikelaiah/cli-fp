@@ -5,14 +5,13 @@ unit GoldenDemo_Command_Repo;
 interface
 
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 { User-owned stub created by cli-fp-gen. Safe to edit. }
 type
-  TRepoCommand = class(TBaseCommand)
+  TRepoCommand = class(TGroupCommand)
   public
     constructor Create; reintroduce;
-    function Execute: Integer; override;
   end;
 
 implementation
@@ -20,18 +19,6 @@ implementation
 constructor TRepoCommand.Create;
 begin
   inherited Create('repo', 'Repository tools');
-end;
-
-function TRepoCommand.Execute: Integer;
-begin
-  if Length(SubCommands) > 0 then
-  begin
-    ShowHelp;
-    Exit(0);
-  end;
-
-  WriteLn('TODO: Implement command "repo"');
-  Result := 0;
 end;
 
 end.

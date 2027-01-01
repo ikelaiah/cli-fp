@@ -5,14 +5,14 @@ unit GoldenDemo_Command_Types;
 interface
 
 uses
-  CLI.Command;
+  CLI.Interfaces, CLI.Command;
 
 { User-owned stub created by cli-fp-gen. Safe to edit. }
 type
   TTypesCommand = class(TBaseCommand)
   public
     constructor Create; reintroduce;
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
 implementation
@@ -22,14 +22,8 @@ begin
   inherited Create('types', 'Parameter type showcase');
 end;
 
-function TTypesCommand.Execute: Integer;
+function TTypesCommand.Execute(const Context: IExecutionContext): Integer;
 begin
-  if Length(SubCommands) > 0 then
-  begin
-    ShowHelp;
-    Exit(0);
-  end;
-
   WriteLn('TODO: Implement command "types"');
   Result := 0;
 end;

@@ -5,14 +5,14 @@ unit Test_Support;
 interface
 
 uses
-  CLI.Application, CLI.Command;
+  CLI.Interfaces, CLI.Application, CLI.Command;
 
 type
   { Test command class }
   TTestCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
-    function TestGetParameterValue(const Flag: string; out Value: string): Boolean;
+    LastContext: IExecutionContext;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
   TRecordingCommand = class(TBaseCommand)
@@ -20,7 +20,8 @@ type
     FExecuteCount: Integer;
     FLastName: string;
   public
-    function Execute: Integer; override;
+    LastContext: IExecutionContext;
+    function Execute(const Context: IExecutionContext): Integer; override;
     property ExecuteCount: Integer read FExecuteCount;
     property LastName: string read FLastName;
   end;
@@ -29,20 +30,17 @@ function MakeArgs(const Values: array of string): TStringArray;
 
 implementation
 
-function TTestCommand.Execute: Integer;
+function TTestCommand.Execute(const Context: IExecutionContext): Integer;
 begin
+  LastContext := Context;
   Result := 0;
 end;
 
-function TTestCommand.TestGetParameterValue(const Flag: string; out Value: string): Boolean;
+function TRecordingCommand.Execute(const Context: IExecutionContext): Integer;
 begin
-  Result := GetParameterValue(Flag, Value);
-end;
-
-function TRecordingCommand.Execute: Integer;
-begin
+  LastContext := Context;
   Inc(FExecuteCount);
-  if not GetParameterValue('--name', FLastName) then
+  if not Context.TryGetOption('--name', FLastName) then
     FLastName := '';
   Result := 0;
 end;

@@ -24,7 +24,7 @@ type
     This shows how to handle long-running operations with visual feedback }
   TProcessCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
 { TProcessCommand implementation
@@ -32,7 +32,7 @@ type
   Shows two phases of operation:
   1. Preparation phase with spinner (indeterminate progress)
   2. Processing phase with progress bar (determinate progress) }
-function TProcessCommand.Execute: Integer;
+function TProcessCommand.Execute(const Context: IExecutionContext): Integer;
 var
   Count: Integer;     // Number of items to process
   CountStr: string;   // String value from parameter
@@ -44,7 +44,7 @@ begin
 
   // Get number of items to process from parameter
   // If parameter is missing or invalid, default to 5
-  if not GetParameterValue('--count', CountStr) then
+  if not Context.TryGetOption('--count', CountStr) then
     Count := 5
   else
     Count := StrToIntDef(CountStr, 5);  // Convert string to integer, default to 5 if invalid

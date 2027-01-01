@@ -15,7 +15,7 @@ type
   TSilentCommand = class(TBaseCommand)
   public
     Executions: Integer;
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
   TOutputTests = class(TTestCase)
@@ -73,7 +73,7 @@ type
 
 implementation
 
-function TSilentCommand.Execute: Integer;
+function TSilentCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   Inc(Executions);
   Result := 0;
@@ -390,31 +390,12 @@ begin
 end;
 
 procedure TOutputTests.NestedGroupShowsHelp;
-var
-  SavedOutput: Text;
-  FileName: string;
-  ExitCode: Integer;
 begin
   AddRemoteGroup;
-  FileName := GetTempFileName(GetTempDir, 'cli-fp-group-');
-  SavedOutput := Output;
-  AssignFile(Output, FileName);
-  Rewrite(Output);
-  try
-    ExitCode := RunTool(['repo', 'remote']);
-  finally
-    Close(Output);
-    Output := SavedOutput;
-  end;
-  try
-    FOutput.LoadFromFile(FileName);
-    AssertEquals(0, ExitCode);
-    AssertShows('Remote commands');
-    AssertShows('Add a remote');
-    AssertShows('<command> [options]');
-  finally
-    DeleteFile(FileName);
-  end;
+  AssertEquals(0, RunTool(['repo', 'remote']));
+  AssertShows('repo remote <command> [options]');
+  AssertShows('Remote commands');
+  AssertShows('Add a remote');
 end;
 
 procedure TOutputTests.NestedGroupRejectsUnknownOptions;

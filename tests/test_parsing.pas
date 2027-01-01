@@ -39,12 +39,10 @@ begin
   try
     Cmd.AddStringParameter('-n', '--name', 'Name parameter');
     App.RegisterCommand(Cmd);
-    App.CurrentCommand := Cmd;
-    App.ParsedParams.Values['--name'] := 'test-value';
-    Cmd.SetParsedParams(App.ParsedParams);
+    AssertEquals(0, App.Run(['test', '--name', 'test-value']));
 
     // Test long format parameter
-    AssertTrue('Should get parameter value', Cmd.TestGetParameterValue('--name', Value));
+    AssertTrue('Should get parameter value', Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('Parameter value should match', 'test-value', Value);
   finally
     App.Free;
@@ -62,12 +60,10 @@ begin
   try
     Cmd.AddStringParameter('-n', '--name', 'Name parameter');
     App.RegisterCommand(Cmd);
-    App.CurrentCommand := Cmd;
-    App.ParsedParams.Values['-n'] := 'test-value';
-    Cmd.SetParsedParams(App.ParsedParams);
+    AssertEquals(0, App.Run(['test', '-n', 'test-value']));
 
     // Test short format parameter
-    AssertTrue('Should get parameter value', Cmd.TestGetParameterValue('-n', Value));
+    AssertTrue('Should get parameter value', Cmd.LastContext.TryGetOption('-n', Value));
     AssertEquals('Parameter value should match', 'test-value', Value);
   finally
     App.Free;
@@ -85,12 +81,10 @@ begin
   try
     Cmd.AddStringParameter('-n', '--name', 'Name parameter');
     App.RegisterCommand(Cmd);
-    App.CurrentCommand := Cmd;
-    App.ParsedParams.Values['--name'] := 'test-value';
-    Cmd.SetParsedParams(App.ParsedParams);
+    AssertEquals(0, App.Run(['test', '--name=test-value']));
 
     // Test equals syntax (simulated since actual parsing happens in ParseCommandLine)
-    AssertTrue('Should get parameter value', Cmd.TestGetParameterValue('--name', Value));
+    AssertTrue('Should get parameter value', Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('Parameter value should match', 'test-value', Value);
   finally
     App.Free;
@@ -108,16 +102,15 @@ begin
   try
     Cmd.AddFlag('-d', '--verbose', 'Verbose flag');
     App.RegisterCommand(Cmd);
-    App.CurrentCommand := Cmd;
-    Cmd.SetParsedParams(App.ParsedParams);
+    AssertEquals(0, App.Run(['test']));
 
     // Test flag without value (should use default 'false')
-    AssertTrue('Should get default value', Cmd.TestGetParameterValue('--verbose', Value));
+    AssertTrue('Should get default value', Cmd.LastContext.TryGetOption('--verbose', Value));
     AssertEquals('Default value should be true', 'false', Value);
 
     // Test flag with explicit value
-    App.ParsedParams.Values['--verbose'] := 'true';
-    AssertTrue('Should get parameter value', Cmd.TestGetParameterValue('--verbose', Value));
+    AssertEquals(0, App.Run(['test', '--verbose']));
+    AssertTrue('Should get parameter value', Cmd.LastContext.TryGetOption('--verbose', Value));
     AssertEquals('Parameter value should be true', 'true', Value);
   finally
     App.Free;
@@ -137,21 +130,15 @@ begin
     Cmd.AddIntegerParameter('-c', '--count', 'Count parameter');
     Cmd.AddFlag('-d', '--verbose', 'Verbose flag');
     App.RegisterCommand(Cmd);
-    App.CurrentCommand := Cmd;
+    AssertEquals(0, App.Run(['test', '--name', 'test', '--count', '42', '--verbose']));
 
-    // Test multiple parameters
-    App.ParsedParams.Values['--name'] := 'test';
-    App.ParsedParams.Values['--count'] := '42';
-    App.ParsedParams.Values['--verbose'] := 'true';
-    Cmd.SetParsedParams(App.ParsedParams);
-
-    AssertTrue('Should get name value', Cmd.TestGetParameterValue('--name', Value));
+    AssertTrue('Should get name value', Cmd.LastContext.TryGetOption('--name', Value));
     AssertEquals('Name value should match', 'test', Value);
 
-    AssertTrue('Should get count value', Cmd.TestGetParameterValue('--count', Value));
+    AssertTrue('Should get count value', Cmd.LastContext.TryGetOption('--count', Value));
     AssertEquals('Count value should match', '42', Value);
 
-    AssertTrue('Should get verbose value', Cmd.TestGetParameterValue('--verbose', Value));
+    AssertTrue('Should get verbose value', Cmd.LastContext.TryGetOption('--verbose', Value));
     AssertEquals('Verbose value should match', 'true', Value);
   finally
     App.Free;
@@ -160,6 +147,7 @@ end;
 
 procedure TParsingTests.Test_4_6_NegativeNumericValues;
 var
+  Value: string;
   Cmd: TRecordingCommand;
   App: TCLIApplication;
 begin
@@ -171,18 +159,18 @@ begin
     App.RegisterCommand(Cmd);
 
     AssertEquals('Separated negative integer and float values should succeed', 0,
-      App.TestExecute(MakeArgs(['measure', '--count', '-1', '--rate', '-2.5'])));
-    AssertEquals('Separated negative integer should be retained', '-1',
-      App.ParsedParams.Values['--count']);
-    AssertEquals('Separated negative float should be retained', '-2.5',
-      App.ParsedParams.Values['--rate']);
+      App.Run(['measure', '--count', '-1', '--rate', '-2.5']));
+    AssertTrue(Cmd.LastContext.TryGetOption('--count', Value));
+    AssertEquals('Separated negative integer should be retained', '-1', Value);
+    AssertTrue(Cmd.LastContext.TryGetOption('--rate', Value));
+    AssertEquals('Separated negative float should be retained', '-2.5', Value);
 
     AssertEquals('Equals-form negative integer and float values should succeed', 0,
-      App.TestExecute(MakeArgs(['measure', '--count=-3', '--rate=-4.75'])));
-    AssertEquals('Equals-form negative integer should be retained', '-3',
-      App.ParsedParams.Values['--count']);
-    AssertEquals('Equals-form negative float should be retained', '-4.75',
-      App.ParsedParams.Values['--rate']);
+      App.Run(['measure', '--count=-3', '--rate=-4.75']));
+    AssertTrue(Cmd.LastContext.TryGetOption('--count', Value));
+    AssertEquals('Equals-form negative integer should be retained', '-3', Value);
+    AssertTrue(Cmd.LastContext.TryGetOption('--rate', Value));
+    AssertEquals('Equals-form negative float should be retained', '-4.75', Value);
   finally
     App.Free;
   end;
@@ -199,7 +187,7 @@ begin
     Cmd.AddIntegerParameter('-c', '--count', 'Signed count', True);
     App.RegisterCommand(Cmd);
     AssertEquals('An unknown option must remain an error', 1,
-      App.TestExecute(MakeArgs(['measure', '--count', '-1', '--unknown'])));
+      App.Run(['measure', '--count', '-1', '--unknown']));
     AssertEquals('Unknown options must prevent command execution', 0,
       Cmd.ExecuteCount);
   finally
@@ -259,11 +247,11 @@ begin
     Cmd.AddStringParameter('-n', '--name', 'Name', True);
     App.RegisterCommand(Cmd);
     AssertEquals('Exact-case flags should execute and provide their value', 0,
-      App.TestExecute(MakeArgs(['test', '--name', 'Ada'])));
+      App.Run(['test', '--name', 'Ada']));
     AssertEquals('Exact-case flag value should be available to the command',
       'Ada', Cmd.LastName);
     AssertEquals('Different-case flags should match the public lookup rules', 0,
-      App.TestExecute(MakeArgs(['test', '--NAME', 'Ada'])));
+      App.Run(['test', '--NAME', 'Ada']));
     AssertEquals('Case-insensitive flag lookup should provide the value',
       'Ada', Cmd.LastName);
   finally
@@ -282,11 +270,11 @@ begin
     Cmd.AddStringParameter('-n', '--name', 'Name');
     App.RegisterCommand(Cmd);
     AssertEquals('Unexpected positional arguments should fail with exit code 1',
-      1, App.TestExecute(MakeArgs(['test', 'foo'])));
+      1, App.Run(['test', 'foo']));
     AssertEquals('Positional argument rejection should not execute the command',
       '', Cmd.LastName);
     AssertEquals('Duplicate options should use the last occurrence', 0,
-      App.TestExecute(MakeArgs(['test', '--name', 'Alice', '--name', 'Bob'])));
+      App.Run(['test', '--name', 'Alice', '--name', 'Bob']));
     AssertEquals('Last option value should win', 'Bob', Cmd.LastName);
   finally
     App.Free;

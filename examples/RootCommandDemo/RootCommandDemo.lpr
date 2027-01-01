@@ -23,22 +23,22 @@ uses
 type
   TGreetRootCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
   TAboutCommand = class(TBaseCommand)
   public
-    function Execute: Integer; override;
+    function Execute(const Context: IExecutionContext): Integer; override;
   end;
 
-function TGreetRootCommand.Execute: Integer;
+function TGreetRootCommand.Execute(const Context: IExecutionContext): Integer;
 var
   NameValue, ShoutValue, Greeting: string;
 begin
-  if not GetParameterValue('--name', NameValue) then
+  if not Context.TryGetOption('--name', NameValue) then
     NameValue := 'World';
 
-  GetParameterValue('--shout', ShoutValue);
+  Context.TryGetOption('--shout', ShoutValue);
   Greeting := 'Hello, ' + NameValue + '!';
   if SameText(ShoutValue, 'true') then
     Greeting := UpperCase(Greeting);
@@ -47,7 +47,7 @@ begin
   Result := 0;
 end;
 
-function TAboutCommand.Execute: Integer;
+function TAboutCommand.Execute(const Context: IExecutionContext): Integer;
 begin
   TConsole.WriteLn('RootCommandDemo uses cli-fp v1.3.0.', ccCyan);
   Result := 0;
