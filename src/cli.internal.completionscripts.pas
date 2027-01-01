@@ -32,7 +32,7 @@ function RenderPowerShellCompletionScript(const ExecutableName,
 implementation
 
 uses
-  SysUtils;
+  SysUtils, CLI.Internal.Commands;
 
 procedure AddLine(var Script: TCompletionScript; const Text: string;
   const CaptureThroughApplication: Boolean = False);
@@ -78,40 +78,41 @@ begin
     Result := 'cli';
 end;
 
+procedure AddBashEntry(var Script: TCompletionScript; const Path: string;
+  const Children: array of ICommand; const Cmd: ICommand;
+  const Globals: array of string);
+var
+  Param: ICommandParameter;
+  Flags: string;
+begin
+  // Preserve the script's spacing, including an empty long alias.
+  Flags := '';
+  if Assigned(Cmd) then
+    for Param in Cmd.Parameters do
+    begin
+      if Flags <> '' then
+        Flags := Flags + ' ';
+      Flags := Flags + Param.LongFlag;
+      if Param.ShortFlag <> '' then
+        Flags := Flags + ' ' + Param.ShortFlag;
+    end;
+  if Flags <> '' then
+    Flags := Flags + ' ';
+  AddLine(Script, 'tree[' + QuoteForBash(Path + '|subcommands') + ']=' +
+    QuoteForBash(string.Join(' ', CommandNames(Children))));
+  AddLine(Script, 'tree[' + QuoteForBash(Path + '|params') + ']=' +
+    QuoteForBash(Flags + string.Join(' ', Globals)));
+end;
+
 procedure AddBashTree(var Script: TCompletionScript; const Cmd: ICommand;
   const Path: string);
 var
   Sub: ICommand;
-  Param: ICommandParameter;
-  SubNames, ParamFlags: string;
+  Children: specialize TArray<ICommand>;
 begin
-  SubNames := '';
-  for Sub in Cmd.SubCommands do
-  begin
-    if SubNames <> '' then
-      SubNames := SubNames + ' ';
-    SubNames := SubNames + Sub.Name;
-  end;
-
-  ParamFlags := '';
-  for Param in Cmd.Parameters do
-  begin
-    if ParamFlags <> '' then
-      ParamFlags := ParamFlags + ' ';
-    ParamFlags := ParamFlags + Param.LongFlag;
-    if Param.ShortFlag <> '' then
-      ParamFlags := ParamFlags + ' ' + Param.ShortFlag;
-  end;
-  if ParamFlags <> '' then
-    ParamFlags := ParamFlags + ' ';
-  ParamFlags := ParamFlags + '--help -h --version -v';
-
-  AddLine(Script, 'tree[' + QuoteForBash(Path + '|subcommands') + ']=' +
-    QuoteForBash(SubNames));
-  AddLine(Script, 'tree[' + QuoteForBash(Path + '|params') + ']=' +
-    QuoteForBash(ParamFlags));
-
-  for Sub in Cmd.SubCommands do
+  Children := Cmd.SubCommands;
+  AddBashEntry(Script, Path, Children, Cmd, CommandFlags);
+  for Sub in Children do
     AddBashTree(Script, Sub, Path + ' ' + Sub.Name);
 end;
 
@@ -121,9 +122,7 @@ function RenderBashCompletionScript(const ApplicationName: string;
   const DebugMode: Boolean): TCompletionScript;
 var
   Cmd: ICommand;
-  Param: ICommandParameter;
-  BashFunc, RootSubNames, RootParamFlags: string;
-  i: Integer;
+  BashFunc: string;
 begin
   Result := nil;
   BashFunc := '_' + LowerCase(ShellIdentifier(ApplicationName)) +
@@ -132,37 +131,9 @@ begin
   AddLine(Result, '#!/bin/bash');
   AddLine(Result, 'declare -A tree');
 
-  RootSubNames := '';
-  RootParamFlags := '';
-  for i := 0 to High(Commands) do
-  begin
-    Cmd := Commands[i];
-    if RootSubNames <> '' then
-      RootSubNames := RootSubNames + ' ';
-    RootSubNames := RootSubNames + Cmd.Name;
-  end;
-  if Assigned(RootCommand) then
-  begin
-    for Param in RootCommand.Parameters do
-    begin
-      if RootParamFlags <> '' then
-        RootParamFlags := RootParamFlags + ' ';
-      RootParamFlags := RootParamFlags + Param.LongFlag;
-      if Param.ShortFlag <> '' then
-        RootParamFlags := RootParamFlags + ' ' + Param.ShortFlag;
-    end;
-  end;
-  if RootParamFlags <> '' then
-    RootParamFlags := RootParamFlags + ' ';
-  RootParamFlags := RootParamFlags +
-    '--help --help-complete --version --completion-file --completion-file-pwsh -h -v';
-  AddLine(Result, 'tree[' + QuoteForBash('__root__|subcommands') + ']=' +
-    QuoteForBash(RootSubNames));
-  AddLine(Result, 'tree[' + QuoteForBash('__root__|params') + ']=' +
-    QuoteForBash(RootParamFlags));
-
-  for i := 0 to High(Commands) do
-    AddBashTree(Result, Commands[i], Commands[i].Name);
+  AddBashEntry(Result, '__root__', Commands, RootCommand, RootFlags);
+  for Cmd in Commands do
+    AddBashTree(Result, Cmd, Cmd.Name);
 
   AddLine(Result, '');
   AddLine(Result, BashFunc + '()', True);
