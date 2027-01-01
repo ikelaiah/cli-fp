@@ -163,6 +163,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="Test_Execution"/>
       </Unit>
+      <Unit>
+        <Filename Value="test_suggestions.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Suggestions"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
