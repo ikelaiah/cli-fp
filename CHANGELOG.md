@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2027-01-01
+
+### Changed
+
+- Typo suggestions now keep three rows of edit costs and skip candidates
+  that cannot improve the match. The spelling threshold and tie order stay
+  the same.
+- Command dispatch and completion share flag and command lookup. Version
+  detection and option parsing share a token reader. Terminal output and
+  parameter validation avoid redundant work.
+
+### Maintenance
+
+- Split the framework tests by responsibility and added regression tests
+  for repeated execution, error recovery, completion and suggestions.
+- Documented the command lifecycle and [maintenance guidelines](MAINTAINING.md).
+  The public 1.x API and runtime dependencies are unchanged.
+
 ## [1.9.2] - 2026-12-28
 
 ### Documentation
@@ -745,7 +763,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.9.2...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/ikelaiah/cli-fp/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/ikelaiah/cli-fp/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/ikelaiah/cli-fp/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/ikelaiah/cli-fp/compare/v1.8.0...v1.9.0

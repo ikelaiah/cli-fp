@@ -159,6 +159,7 @@ compatibility and removed in v2.0.0.
 | `tests/test_internal_parser.pas` | Direct parser checks for token boundaries, occurrence order, syntax errors and redaction |
 | `tests/test_help.pas` | Help requests and examples |
 | `tests/test_terminal.pas` | Console colours, sanitising and progress |
+| `tests/test_suggestions.pas` | Typo thresholds, transpositions and tie order |
 | `tests/test_output.pas` | Help layout and error messages |
 | `tests/test_completion_scripts.pas` | Candidates and rendered scripts |
 | `tests/test_release_161.pas` | Version flags and alias ordering |
