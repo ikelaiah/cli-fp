@@ -398,15 +398,8 @@ begin
   if not Assigned(FParsedParams) then
     Exit;
 
-  // Find the parameter object for type info
-  for Param in FParameters do
-  begin
-    if SameText(Param.LongFlag, Flag) or SameText(Param.ShortFlag, Flag) then
-    begin
-      Result := TryGetParameterValue(Param, FParsedParams, Value);
-      Exit;
-    end;
-  end;
+  Param := FindParameterByFlag(FParameters, Flag);
+  Result := TryGetParameterValue(Param, FParsedParams, Value);
 end;
 
 procedure TBaseCommand.ShowHelp;
