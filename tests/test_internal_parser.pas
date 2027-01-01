@@ -1,0 +1,104 @@
+unit Test_Internal_Parser;
+
+{$mode objfpc}{$H+}{$J-}
+
+interface
+
+uses
+  Classes, fpcunit, CLI.Interfaces;
+
+type
+  TParserTests = class(TTestCase)
+  private
+    FCommand: ICommand;
+    FParams, FTrace: TStringList;
+    procedure Capture(const Text: string);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure KeepsOrderedOccurrencesFromSelectedCommand;
+    procedure VersionScanRespectsValueBoundaries;
+    procedure SyntaxErrorKeepsOnlyParsedPrefix;
+    procedure PasswordIsRedactedBeforeTracing;
+  end;
+
+implementation
+
+uses
+  testregistry, CLI.Command, CLI.Internal.Parser;
+
+procedure TParserTests.SetUp;
+var
+  Cmd: TGroupCommand;
+begin
+  Cmd := TGroupCommand.Create('show', 'Show items');
+  FCommand := Cmd;
+  Cmd.AddStringParameter('-n', '--name', 'Name');
+  Cmd.AddIntegerParameter('-c', '--count', 'Count');
+  Cmd.AddPasswordParameter('-p', '--password', 'Password');
+  FParams := TStringList.Create;
+  FTrace := TStringList.Create;
+end;
+
+procedure TParserTests.TearDown;
+begin
+  FTrace.Free;
+  FParams.Free;
+  FCommand := nil;
+end;
+
+procedure TParserTests.Capture(const Text: string);
+begin
+  FTrace.Add(Text);
+end;
+
+procedure TParserTests.KeepsOrderedOccurrencesFromSelectedCommand;
+begin
+  AssertEquals('', ParseOptions(FCommand,
+    ['repo', 'show', '--name=A=B', '-n', 'Ada', '--name=', '-c', '-3'],
+    3, FParams));
+  AssertEquals(4, FParams.Count);
+  AssertEquals('--name=A=B', FParams[0]);
+  AssertEquals('-n=Ada', FParams[1]);
+  AssertEquals('--name=', FParams[2]);
+  AssertEquals('-c=-3', FParams[3]);
+end;
+
+procedure TParserTests.VersionScanRespectsValueBoundaries;
+begin
+  AssertFalse(HasVersionOption(FCommand, ['--name=--version'], 1));
+  AssertTrue(HasVersionOption(FCommand, ['-c', '-3', '-V'], 1));
+  AssertTrue(HasVersionOption(FCommand, ['--name', '--version'], 1));
+  AssertFalse(HasVersionOption(FCommand, ['--name=Ada', 'extra', '-v'], 1));
+end;
+
+procedure TParserTests.SyntaxErrorKeepsOnlyParsedPrefix;
+begin
+  FParams.Add('--name=old');
+  AssertEquals('Unexpected positional argument "extra"',
+    ParseOptions(FCommand, ['-n', 'Ada', 'extra', '-c', '4'], 1, FParams));
+  AssertEquals(1, FParams.Count);
+  AssertEquals('-n=Ada', FParams[0]);
+end;
+
+procedure TParserTests.PasswordIsRedactedBeforeTracing;
+var
+  Problem: string;
+begin
+  Problem := ParseOptions(FCommand, ['--password=dummy', '-p', 'dummy'],
+    1, FParams, @Capture);
+  AssertEquals('', Problem);
+  AssertEquals('--password=dummy', FParams[0]);
+  AssertTrue(Pos('[REDACTED]', FTrace.Text) > 0);
+  AssertEquals(0, Pos('dummy', FTrace.Text));
+
+  Problem := ParseOptions(FCommand, ['-p=dummy'], 1, FParams, @Capture);
+  AssertEquals('Short option "-p" takes a separate value; use "-p <value>"', Problem);
+  AssertEquals(0, Pos('dummy', FTrace.Text));
+end;
+
+initialization
+  RegisterTest(TParserTests);
+
+end.

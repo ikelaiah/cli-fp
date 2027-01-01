@@ -14,7 +14,7 @@ For people changing cli-fp itself. To build a CLI, start with
 | Unit | Owns |
 | --- | --- |
 | `CLI.Interfaces` | Contracts shared by every other unit |
-| `CLI.Application` | Command selection, parsing, dispatch, error output |
+| `CLI.Application` | Command selection, parsing coordination, dispatch, error output |
 | `CLI.Command` | `TBaseCommand`: option registration and value lookup; `TGroupCommand`: help-only groups |
 | `CLI.Parameter` | Immutable option definition |
 | `CLI.Validation` | Checks on names, flags, and command trees at registration |
@@ -22,6 +22,7 @@ For people changing cli-fp itself. To build a CLI, start with
 | `CLI.Progress` | Spinner and progress bar |
 | `CLI.Errors` | Exception types kept for 1.x source compatibility |
 | `CLI.Internal.Help` | Every help screen |
+| `CLI.Internal.Parser` | Option boundaries, version detection and ordered option parsing |
 | `CLI.Internal.ParameterValues` | Value lookup, value validation, password redaction |
 | `CLI.Internal.Completion` | Completion candidates |
 | `CLI.Internal.CompletionScripts` | Bash and PowerShell script text |
@@ -119,7 +120,8 @@ compatibility and removed in v2.0.0.
 | `tests/test_commands.pas` | Command trees, root commands and dispatch |
 | `tests/test_execution.pas` | Repeated calls, command isolation and recovery after errors |
 | `tests/test_parameters.pas` | Definitions, lookup and value validation |
-| `tests/test_parsing.pas` | Option syntax, aliases and debug redaction |
+| `tests/test_parsing.pas` | Application-level option syntax, aliases and debug redaction |
+| `tests/test_internal_parser.pas` | Direct parser checks for token boundaries, occurrence order, syntax errors and redaction |
 | `tests/test_help.pas` | Help requests and examples |
 | `tests/test_terminal.pas` | Console colours, sanitising and progress |
 | `tests/test_output.pas` | Help layout and error messages |
