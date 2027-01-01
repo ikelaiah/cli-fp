@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-alpha.1] - 2027-01-01
+
 ### Changed
 
 - **Breaking for v2.0.0-alpha.1** — Commands receive a read-only
@@ -771,7 +773,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.1...HEAD
+[2.0.0-alpha.1]: https://github.com/ikelaiah/cli-fp/compare/v1.10.0...v2.0.0-alpha.1
 [1.10.0]: https://github.com/ikelaiah/cli-fp/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/ikelaiah/cli-fp/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/ikelaiah/cli-fp/compare/v1.9.0...v1.9.1

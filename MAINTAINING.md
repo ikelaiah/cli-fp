@@ -49,12 +49,13 @@ decisions and their trade-offs in [an ADR](docs/decisions/README.md).
 
 Open the [editable SVG](docs/images/release-banner.svg) in a text editor
 or Inkscape. Update the elements with IDs `version`, `headline` and `title`.
+Keep the terminal example in `demo` and its description in `desc` in sync.
 Use a short, single-line headline. The template uses DejaVu Sans and
 DejaVu Sans Mono. Export the PNG from the repository root, substituting
 the new version in the filename.
 
 ```bash
-inkscape docs/images/release-banner.svg -o docs/images/cli-fp-v1.10.0.png
+inkscape docs/images/release-banner.svg -o docs/images/cli-fp-v2.0.0-alpha.1.png
 ```
 
 Check the 1280 × 400 preview for clipping. Commit the SVG and the new PNG.
