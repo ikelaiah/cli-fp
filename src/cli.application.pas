@@ -433,46 +433,37 @@ var
   SubCmd: ICommand;
   Children: specialize TArray<ICommand>;
   Names: specialize TArray<string>;
-  i: Integer;
 begin
   Result := False;
   CmdName := ArgumentAt(1);
 
-  if StartsStr('-', CmdName) or
-    (Assigned(FApp.FRootCommand) and (FApp.FCommands.Count = 0)) then
+  if StartsStr('-', CmdName) or (FApp.FCommands.Count = 0) then
   begin
-    if not Assigned(FApp.FRootCommand) then
-    begin
-      WriteError('No command specified');
-      WriteAvailable('commands', CommandNames(FApp.CommandSnapshot));
-      WriteHelpHint;
-      Exit;
-    end;
     FCurrentCommand := FApp.FRootCommand;
     FParamStartIndex := 1;
-    Exit(True);
-  end;
+  end
+  else
+    FCurrentCommand := FindCommand(CmdName);
 
-  FCurrentCommand := FindCommand(CmdName);
   if not Assigned(FCurrentCommand) then
   begin
-    if FApp.FCommands.Count = 0 then
+    Names := CommandNames(FApp.CommandSnapshot);
+    if FParamStartIndex = 1 then
       WriteError('No command specified')
     else
     begin
       WriteError('Unknown command "' + CmdName + '"');
-      Names := CommandNames(FApp.CommandSnapshot);
       WriteSuggestion(CmdName, Names);
-      WriteAvailable('commands', Names);
     end;
+    WriteAvailable('commands', Names);
     WriteHelpHint;
     Exit;
   end;
 
-  i := 2;
-  while (i <= ArgumentCount) and not StartsStr('-', ArgumentAt(i)) do
+  while FParamStartIndex <= ArgumentCount do
   begin
-    SubCmdName := ArgumentAt(i);
+    SubCmdName := ArgumentAt(FParamStartIndex);
+    if StartsStr('-', SubCmdName) or (FCurrentCommand = FApp.FRootCommand) then Break;
     Children := FCurrentCommand.SubCommands;
     if Length(Children) = 0 then Break;
     SubCmd := FindCommandByName(Children, SubCmdName);
@@ -489,7 +480,6 @@ begin
 
     FCurrentCommand := SubCmd;
     Inc(FParamStartIndex);
-    Inc(i);
   end;
   Result := True;
 end;

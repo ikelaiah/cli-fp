@@ -13,7 +13,7 @@ function IsHelpFlag(const Flag: string): Boolean;
 procedure ValidateParameterDefinition(const Parameter: ICommandParameter;
   const Context: string);
 procedure ValidateArguments(const Slots: array of TArgumentSpec;
-  HasChildren: Boolean; First: Integer = 0);
+  HasChildren: Boolean; Appending: Boolean = False);
 procedure ValidateCommandTree(const Command: ICommand;
   const Context: string; const AllowEmptyRoot: Boolean = False);
 function CommandTreeContainsName(const Root: ICommand;
@@ -132,12 +132,14 @@ begin
 end;
 
 procedure ValidateArguments(const Slots: array of TArgumentSpec;
-  HasChildren: Boolean; First: Integer);
+  HasChildren: Boolean; Appending: Boolean);
 var
-  i, j: Integer;
+  First, i, j: Integer;
 begin
   if HasChildren and (Length(Slots) > 0) then
     raise EArgumentException.Create('A parent command cannot declare arguments');
+  First := 0;
+  if Appending and (Length(Slots) > 0) then First := High(Slots);
   for i := First to High(Slots) do
   begin
     if Trim(Slots[i].Name) = '' then

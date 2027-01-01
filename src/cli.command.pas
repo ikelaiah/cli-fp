@@ -377,7 +377,7 @@ begin
   Slot.Variadic := Variadic;
   Slot.AllowedValues := AllowedValues;
   Slots := Concat(FArguments, [Slot]);
-  ValidateArguments(Slots, Length(FSubCommands) > 0, High(Slots));
+  ValidateArguments(Slots, Length(FSubCommands) > 0, True);
   FArguments := Slots;
 end;
 
