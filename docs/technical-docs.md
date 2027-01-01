@@ -117,6 +117,7 @@ compatibility and removed in v2.0.0.
 | --- | --- |
 | `tests/test_application.pas` | Application setup and registration |
 | `tests/test_commands.pas` | Command trees, root commands and dispatch |
+| `tests/test_execution.pas` | Repeated calls, command isolation and recovery after errors |
 | `tests/test_parameters.pas` | Definitions, lookup and value validation |
 | `tests/test_parsing.pas` | Option syntax, aliases and debug redaction |
 | `tests/test_help.pas` | Help requests and examples |

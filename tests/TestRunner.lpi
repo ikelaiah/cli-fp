@@ -153,6 +153,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="Test_Output"/>
       </Unit>
+      <Unit>
+        <Filename Value="test_execution.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Test_Execution"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
