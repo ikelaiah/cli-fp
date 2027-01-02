@@ -24,6 +24,10 @@ grep -Fq 'complete -F _completion_fixture_completions' "$TMP_DIR/completion.bash
 readonly tree=sentinel
 source "$TMP_DIR/completion.bash"
 [[ "$tree" == sentinel ]]
+COMP_WORDS=(completion_fixture deploy --verbose "")
+COMP_CWORD=3
+_completion_fixture_completions
+[[ "${COMPREPLY[*]}" == "true false" ]]
 COMP_WORDS=(completion_fixture deploy target -f s)
 COMP_CWORD=4
 _completion_fixture_completions
