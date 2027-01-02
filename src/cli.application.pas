@@ -181,10 +181,6 @@ type
     { Shows complete help for all commands. }
     procedure ShowCompleteHelp;
 
-    { Gets list of valid parameter flags for current command
-      @returns TStringList containing all valid flags }
-    function GetValidParameterFlags: TStringList;
-
     { Hidden completion entrypoint handler (invoked when first arg is '__complete') }
     procedure HandleCompletion;
 
@@ -597,38 +593,30 @@ begin
       Exit(FApp.FCommands[i]);
 end;
 
-function TInvocation.GetValidParameterFlags: TStringList;
-begin
-  Result := TStringList.Create;
-  Result.CaseSensitive := False;
-  AddOptionFlags(Result, FCurrentCommand, CommandFlags);
-end;
-
 function TInvocation.OptionsAreKnown: Boolean;
 var
   ValidFlags: TStringList;
   i: Integer;
   Flag: string;
 begin
-  Result := True;
-  if FParsedParams.Count = 0 then
-    Exit;
-  ValidFlags := GetValidParameterFlags;
-  try
-    for i := 0 to FParsedParams.Count - 1 do
-    begin
-      Flag := FParsedParams.Names[i];
-      if (Flag <> '') and (ValidFlags.IndexOf(Flag) = -1) then
-      begin
-        WriteError('Unknown parameter "' + Flag + '"');
-        WriteSuggestion(Flag, ValidFlags.ToStringArray);
-        WriteHelpHint;
-        Exit(False);
-      end;
+  // CommandRequest has already handled help and version.
+  for i := 0 to FParsedParams.Count - 1 do
+  begin
+    Flag := FParsedParams.Names[i];
+    if Assigned(FindParameterByFlag(FCurrentCommand, Flag)) then Continue;
+
+    WriteError('Unknown parameter "' + Flag + '"');
+    ValidFlags := TStringList.Create;
+    try
+      AddOptionFlags(ValidFlags, FCurrentCommand, CommandFlags);
+      WriteSuggestion(Flag, ValidFlags.ToStringArray);
+    finally
+      ValidFlags.Free;
     end;
-  finally
-    ValidFlags.Free;
+    WriteHelpHint;
+    Exit(False);
   end;
+  Result := True;
 end;
 
 procedure TInvocation.ShowHelp;

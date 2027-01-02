@@ -96,6 +96,9 @@ begin
   AssertEquals('', FErrors.Text);
   AssertEquals(0, FChild.ExecuteCount);
   AssertEquals(0, FRoot.ExecuteCount);
+  AssertEquals(0, Invoke(['repo', 'show', '--help=false']));
+  AssertTrue(Pos('Usage:', FOutput.Text) > 0);
+  AssertEquals(0, FChild.ExecuteCount);
   AssertEquals(0, Invoke(['--name=--help']));
   AssertEquals('--help', FRoot.LastName);
 end;

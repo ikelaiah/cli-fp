@@ -68,6 +68,9 @@ function checkReadmeOutput() {
   run('fpc', [`-Fu${path.join(root, 'src')}`, `-FE${dir}`, `-FU${path.join(dir, 'units')}`,
     path.join(root, 'examples/SubCommandDemo/SubCommandDemo.lpr')]);
   const exe = path.join(dir, `SubCommandDemo${windows ? '.exe' : ''}`);
+  expect(exe, ['repo', 'init'], 'Regular repository');
+  expect(exe, ['repo', 'init', '--bare=false'], 'Regular repository');
+  expect(exe, ['repo', 'init', '-b'], 'Bare repository');
   const samples = blocks('README.md', 'console').filter(block => block.startsWith('$ ./SubCommandDemo '));
   assert.equal(samples.length, 2);
   for (const sample of samples) {
@@ -210,13 +213,21 @@ try {
   // The minimal JSON recipe replaces the initialized specification.
   fs.writeFileSync(path.join(project, 'clifp.json'), blocks('docs/codegen.md', 'json')[0]);
   run(generator, ['generate', '--project', project]);
+  // A second generation must preserve the migrated handler verbatim.
+  const unit = path.join(project, 'src/commands/Hello_RootCommand.pas');
+  const migrated = fs.readFileSync(unit, 'utf8').replace(
+    /function TRootCommand\.Execute[\s\S]*?\nend;/, blocks('docs/codegen.md', 'pascal')[0]);
+  fs.writeFileSync(unit, migrated);
+  run(generator, ['generate', '--project', project]);
+  assert.equal(fs.readFileSync(unit, 'utf8'), migrated);
   const output = path.join(project, 'build');
   fs.mkdirSync(path.join(output, 'units'), { recursive: true });
   run('fpc', [`-Fu${path.join(root, 'src')}`, '-Fusrc', '-Fusrc/generated', '-Fusrc/commands',
     `-FE${output}`, `-FU${path.join(output, 'units')}`, 'src/Hello.lpr'], project);
   const hello = path.join(output, `Hello${windows ? '.exe' : ''}`);
   expect(hello, ['--version'], 'hello version 1.0.0');
-  expect(hello, ['--name', 'Ada'], 'TODO: Implement the root command');
+  expect(hello, [], 'Hello, World!');
+  expect(hello, ['--name', 'Ada', '-n', 'Bob'], 'Hello, Bob!');
   console.log(`Markdown recipes passed: ${programs} programs; ${invocations} compiler/process invocations (${process.platform})`);
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });

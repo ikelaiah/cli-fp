@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Beta.2 resolves aliases with a simpler reverse scan and builds the list
+  of suggested flags only for unknown options. The public API is unchanged.
+- The [generator migration guide](docs/codegen.md#upgrade-a-generated-1x-project)
+  covers edited handlers and obsolete help calls in v1.10.0 stubs.
+
+### Fixed
+
+- SubCommandDemo now reports a regular repository when `--bare` is omitted
+  or set to `false`.
+
 ## [2.0.0-beta.1] - 2027-01-02
 
 ### Changed
