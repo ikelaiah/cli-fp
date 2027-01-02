@@ -52,11 +52,20 @@ end;
 procedure GenerateProjectFiles(const ProjectDir: string; const Spec: TProjectSpec; const Options: TWriteOptions);
 var
   i: Integer;
-  Cmd: TCommandSpec;
-  ProgramPath, RegistryPath, RootCommandUnitPath, CommandUnitPath: string;
+  ProgramPath, RegistryPath: string;
   CommandsDir, GeneratedDir: string;
   PreviousManifest, CurrentGeneratedRel: TStringList;
   RegistryRelPath: string;
+
+  procedure WriteCommandUnit(const Cmd: TCommandSpec);
+  var
+    UnitName, Source: string;
+  begin
+    Source := RenderCommandUnit(Spec, Cmd, UnitName);
+    WriteManagedTextFile(PathCombine(CommandsDir, UnitName + '.pas'), Source,
+      wkUserStub, Options);
+  end;
+
 begin
   ValidateProjectSpec(Spec);
 
@@ -84,30 +93,9 @@ begin
     WriteManagedTextFile(RegistryPath, RenderRegistryUnit(Spec), wkGenerated, Options);
 
     if Spec.HasRootCommand then
-    begin
-      RootCommandUnitPath := PathCombine(ProjectDir,
-        'src' + PathDelim + 'commands' + PathDelim +
-        MakeRootCommandUnitName(Spec.AppName) + '.pas');
-      WriteManagedTextFile(
-        RootCommandUnitPath,
-        RenderRootCommandUnit(Spec),
-        wkUserStub,
-        Options
-      );
-    end;
-
+      WriteCommandUnit(Spec.RootCommand);
     for i := 0 to Spec.Commands.Count - 1 do
-    begin
-      Cmd := Spec.Commands[i];
-      CommandUnitPath := PathCombine(ProjectDir, 'src' + PathDelim + 'commands' + PathDelim +
-        MakeCommandUnitName(Spec.AppName, CommandFullPath(Cmd)) + '.pas');
-      WriteManagedTextFile(
-        CommandUnitPath,
-        RenderCommandUnit(Spec, Cmd),
-        wkUserStub,
-        Options
-      );
-    end;
+      WriteCommandUnit(Spec.Commands[i]);
 
     CleanupStaleGeneratedFiles(ProjectDir, PreviousManifest, CurrentGeneratedRel, Options);
     SaveGeneratedManifest(ProjectDir, CurrentGeneratedRel, Options);

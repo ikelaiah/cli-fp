@@ -51,10 +51,17 @@ tree and configuration. A `finally` block frees the invocation on every exit.
 | Another leading option | `SelectCurrentCommand` selects the root and starts parsing at argument 1. Without a root, selection fails with 1. |
 | A command name | Walk the subcommand names up to the first option. Each subcommand advances the option start index. Words after a leaf are positional. A root without named commands accepts a leading word. Otherwise use `--` to force root input. |
 
+Dispatch and parsing use zero-based indexes. The first option or positional
+value starts at index 0 for a root, 1 for a named command and 2 for a direct
+child. Debug traces still number arguments from 1.
+
 After selection, `CommandRequest` scans up to the first standalone `--`.
 Version takes precedence over help. Either ends the call before validation.
 For example, `SubCommandDemo repo clone --help` shows help even though
 `--url` is required.
+
+`TInvocation.ShowHelp` owns the renderer for general, command and complete
+help. Keep screen formatting in `CLI.Internal.Help`.
 
 ### Parsing and dispatch
 
@@ -183,6 +190,11 @@ operations (`CliFpGen.Generate`), the in-memory model (`CliFpGen.Model`), JSON
 I/O (`CliFpGen.SpecIO`), validation (`CliFpGen.Validate`), naming
 (`CliFpGen.Naming`), rendering (`CliFpGen.Renderer`), managed filesystem work
 (`CliFpGen.Filesystem`), and generated-file tracking (`CliFpGen.Manifest`).
+
+Validate the specification before rendering. Each validation pass resets
+`IsGroup` and marks parents as it resolves child paths. This derived flag
+stays out of JSON. `RenderCommandUnit` returns the source and unit name
+for roots, groups and leaves. Groups inherit their help handler.
 
 When adding a parameter kind, update the model mappings, semantic validation,
 renderer, JSON load/save paths, golden fixture and expected output, focused

@@ -26,6 +26,7 @@ begin
   App := TCLIApplication.Create('completion-fixture', '1.6.0');
   try
     Deploy := TCompletionFixtureCommand.Create('deploy', 'Deploy an application');
+    Deploy.AddFlag('-d', '--verbose', 'Verbose output');
     Deploy.AddStringParameter('-o', '--output', 'Output file');
     Target := TCompletionFixtureCommand.Create('target', 'Manage targets');
     Target.AddFlag('-f', '--force', 'Force the operation');

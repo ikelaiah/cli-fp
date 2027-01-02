@@ -9,18 +9,13 @@ uses
 
 function RenderProgramFile(const Spec: TProjectSpec): string;
 function RenderRegistryUnit(const Spec: TProjectSpec): string;
-function RenderRootCommandUnit(const Spec: TProjectSpec): string;
-function RenderCommandUnit(const Spec: TProjectSpec; const Cmd: TCommandSpec): string;
+function RenderCommandUnit(const Spec: TProjectSpec; const Cmd: TCommandSpec;
+  out UnitName: string): string;
 
 implementation
 
 uses
   CliFpGen.Naming;
-
-function LinesToText(const Lines: TStrings): string;
-begin
-  Result := Lines.Text;
-end;
 
 function PascalStringLiteral(const S: string): string;
 var
@@ -199,7 +194,7 @@ begin
     Lines.Add('    end;');
     Lines.Add('  end;');
     Lines.Add('end.');
-    Result := LinesToText(Lines);
+    Result := Lines.Text;
   finally
     Lines.Free;
   end;
@@ -322,7 +317,7 @@ begin
     Lines.Add('end;');
     Lines.Add('');
     Lines.Add('end.');
-    Result := LinesToText(Lines);
+    Result := Lines.Text;
   finally
     UsesUnits.Free;
     SortedCmds.Free;
@@ -330,71 +325,27 @@ begin
   end;
 end;
 
-function RenderRootCommandUnit(const Spec: TProjectSpec): string;
+function RenderCommandUnit(const Spec: TProjectSpec; const Cmd: TCommandSpec;
+  out UnitName: string): string;
 var
   Lines: TStringList;
-  UnitName: string;
+  FullPath, ClassName, StubKind, Task: string;
 begin
-  UnitName := MakeRootCommandUnitName(Spec.AppName);
-
-  Lines := TStringList.Create;
-  try
-    Lines.Add('unit ' + UnitName + ';');
-    Lines.Add('');
-    Lines.Add('{$mode objfpc}{$H+}{$J-}');
-    Lines.Add('');
-    Lines.Add('interface');
-    Lines.Add('');
-    Lines.Add('uses');
-    Lines.Add('  CLI.Interfaces, CLI.Command;');
-    Lines.Add('');
-    Lines.Add('{ User-owned root command stub created by cli-fp-gen. Safe to edit. }');
-    Lines.Add('type');
-    Lines.Add('  TRootCommand = class(TBaseCommand)');
-    Lines.Add('  public');
-    Lines.Add('    constructor Create; reintroduce;');
-    Lines.Add('    function Execute(const Context: IExecutionContext): Integer; override;');
-    Lines.Add('  end;');
-    Lines.Add('');
-    Lines.Add('implementation');
-    Lines.Add('');
-    Lines.Add('constructor TRootCommand.Create;');
-    Lines.Add('begin');
-    Lines.Add('  inherited Create('''', ' +
-      PascalStringLiteral(Spec.RootCommand.Description) + ');');
-    Lines.Add('end;');
-    Lines.Add('');
-    Lines.Add('function TRootCommand.Execute(const Context: IExecutionContext): Integer;');
-    Lines.Add('begin');
-    Lines.Add('  ' + PascalWriteLnLiteral(
-      'TODO: Implement the root command'));
-    Lines.Add('  Result := 0;');
-    Lines.Add('end;');
-    Lines.Add('');
-    Lines.Add('end.');
-    Result := LinesToText(Lines);
-  finally
-    Lines.Free;
+  if Cmd = Spec.RootCommand then
+  begin
+    UnitName := MakeRootCommandUnitName(Spec.AppName);
+    ClassName := 'TRootCommand';
+    StubKind := 'root command ';
+    Task := 'the root command';
+  end
+  else
+  begin
+    FullPath := CommandFullPath(Cmd);
+    UnitName := MakeCommandUnitName(Spec.AppName, FullPath);
+    ClassName := MakeCommandClassName(FullPath);
+    StubKind := '';
+    Task := 'command "' + FullPath + '"';
   end;
-end;
-
-function RenderCommandUnit(const Spec: TProjectSpec; const Cmd: TCommandSpec): string;
-var
-  Lines: TStringList;
-  FullPath, UnitName, ClassName: string;
-  IsGroup: Boolean;
-  i: Integer;
-begin
-  FullPath := CommandFullPath(Cmd);
-  IsGroup := False;
-  for i := 0 to Spec.Commands.Count - 1 do
-    if SameText(Spec.Commands[i].ParentPath, FullPath) then
-    begin
-      IsGroup := True;
-      Break;
-    end;
-  UnitName := MakeCommandUnitName(Spec.AppName, FullPath);
-  ClassName := MakeCommandClassName(FullPath);
 
   Lines := TStringList.Create;
   try
@@ -407,15 +358,15 @@ begin
     Lines.Add('uses');
     Lines.Add('  CLI.Interfaces, CLI.Command;');
     Lines.Add('');
-    Lines.Add('{ User-owned stub created by cli-fp-gen. Safe to edit. }');
+    Lines.Add('{ User-owned ' + StubKind + 'stub created by cli-fp-gen. Safe to edit. }');
     Lines.Add('type');
-    if IsGroup then
+    if Cmd.IsGroup then
       Lines.Add('  ' + ClassName + ' = class(TGroupCommand)')
     else
       Lines.Add('  ' + ClassName + ' = class(TBaseCommand)');
     Lines.Add('  public');
     Lines.Add('    constructor Create; reintroduce;');
-    if not IsGroup then
+    if not Cmd.IsGroup then
       Lines.Add('    function Execute(const Context: IExecutionContext): Integer; override;');
     Lines.Add('  end;');
     Lines.Add('');
@@ -427,17 +378,17 @@ begin
       PascalStringLiteral(Cmd.Description) + ');');
     Lines.Add('end;');
     Lines.Add('');
-    if not IsGroup then
+    if not Cmd.IsGroup then
     begin
       Lines.Add('function ' + ClassName + '.Execute(const Context: IExecutionContext): Integer;');
       Lines.Add('begin');
-      Lines.Add('  ' + PascalWriteLnLiteral('TODO: Implement command "' + FullPath + '"'));
+      Lines.Add('  ' + PascalWriteLnLiteral('TODO: Implement ' + Task));
       Lines.Add('  Result := 0;');
       Lines.Add('end;');
       Lines.Add('');
     end;
     Lines.Add('end.');
-    Result := LinesToText(Lines);
+    Result := Lines.Text;
   finally
     Lines.Free;
   end;

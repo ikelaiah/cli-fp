@@ -39,6 +39,10 @@ try {
   }
 
   . $GeneratedScript
+  $Results = @(& $scriptBlock 'f' 'completion_fixture deploy --verbose f' 3)
+  if ($Results.Count -ne 1 -or $Results[0].CompletionText -ne 'false') {
+    throw "Expected a Boolean completion for the prefix f"
+  }
   $Results = @(& $scriptBlock ':' 'completion_fixture deploy target -- :' 4)
   if ($Results.Count -ne 1 -or $Results[0].CompletionText -ne ':4') {
     throw "Expected the literal :4 candidate before the final directive"

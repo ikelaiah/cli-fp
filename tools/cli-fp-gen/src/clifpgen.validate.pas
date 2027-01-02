@@ -203,7 +203,7 @@ var
   Cmd: TCommandSpec;
   FullPath, ParentPath: string;
   GeneratedName: string;
-  ConflictingCommand: TCommandSpec;
+  ConflictingCommand, Parent: TCommandSpec;
   ConflictIndex: Integer;
   ProgramFileNorm: string;
 begin
@@ -249,6 +249,7 @@ begin
     for i := 0 to Spec.Commands.Count - 1 do
     begin
       Cmd := Spec.Commands[i];
+      Cmd.IsGroup := False;
       Cmd.Name := NormalizeCommandName(Cmd.Name);
       Cmd.ParentPath := NormalizeCommandPath(Cmd.ParentPath);
 
@@ -304,7 +305,9 @@ begin
             'Command "%s" references missing parent "%s"',
             [CommandFullPath(Cmd), Cmd.ParentPath]
           );
-        if TCommandSpec(SeenPaths.Objects[ConflictIndex]).Arguments.Count > 0 then
+        Parent := TCommandSpec(SeenPaths.Objects[ConflictIndex]);
+        Parent.IsGroup := True;
+        if Parent.Arguments.Count > 0 then
           raise Exception.Create('Parent command cannot declare arguments: ' + Cmd.ParentPath);
       end;
     end;

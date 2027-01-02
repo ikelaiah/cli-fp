@@ -18,12 +18,12 @@ function ReadToken(const Command: ICommand; const Args: array of string;
   var Index: Integer; var Literal: Boolean; out Flag, Value: string): TTokenKind;
 
 function CommandRequest(const Command: ICommand; const Args: array of string;
-  StartIndex: Integer): TRequest;
+  Index: Integer): TRequest;
 
 { Replace Params with ordered occurrences. Return an empty string on success
   or a diagnostic on failure, retaining the successfully parsed prefix. }
 function ParseOptions(const Command: ICommand; const Args: array of string;
-  StartIndex: Integer; Params, Positions: TStrings; Trace: TParserTrace = nil): string;
+  Index: Integer; Params, Positions: TStrings; Trace: TParserTrace = nil): string;
 
 implementation
 
@@ -76,14 +76,12 @@ begin
 end;
 
 function CommandRequest(const Command: ICommand; const Args: array of string;
-  StartIndex: Integer): TRequest;
+  Index: Integer): TRequest;
 var
-  Index: Integer;
   Literal: Boolean;
   Flag, Value: string;
 begin
   Result := rqRun;
-  Index := StartIndex - 1;
   Literal := False;
   while Index <= High(Args) do
     case ReadToken(Command, Args, Index, Literal, Flag, Value) of
@@ -97,9 +95,9 @@ begin
 end;
 
 function ParseOptions(const Command: ICommand; const Args: array of string;
-  StartIndex: Integer; Params, Positions: TStrings; Trace: TParserTrace): string;
+  Index: Integer; Params, Positions: TStrings; Trace: TParserTrace): string;
 var
-  Index, Start: Integer;
+  Start: Integer;
   Flag, Value: string;
   Literal: Boolean;
 begin
@@ -107,7 +105,6 @@ begin
   Literal := False;
   Positions.Clear;
   Params.Clear;
-  Index := StartIndex - 1;
   if Assigned(Trace) then
     Trace('Parsing command line...');
 
