@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- v2.0.0-alpha.3 supports [positional arguments](docs/commands.md#positional-arguments)
+  on roots and leaves, including optional arguments, variadic tails and
+  literal values after `--`. Help, completion and `cli-fp-gen` read the same
+  definitions. Existing specifications can omit `arguments`.
+
+### Changed
+
+- With positional definitions, a bare Boolean flag leaves the next word
+  for the command. Use `--quiet=false` to supply a value. Commands without
+  positional definitions keep separate Boolean values.
+- Excess arguments are reported by position. Parser traces omit positional
+  values. Bash completion debug messages no longer print input words.
+
 ## [2.0.0-alpha.2] - 2027-01-01
 
 ### Changed

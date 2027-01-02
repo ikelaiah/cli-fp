@@ -126,47 +126,22 @@ begin
   AddLine(Result, '');
   AddLine(Result, BashFunc + '()');
   AddLine(Result, '{');
-  AddLine(Result, '  local cur words cword args out dir candidates');
+  AddLine(Result, '  local cur args out directive comp executable');
   AddLine(Result, '  executable=' + QuoteForBash(ExecutablePath));
-  if DebugMode then
-  begin
-    AddLine(Result, '  # DEBUG: Print function call and COMP_WORDS');
-    AddLine(Result,
-      '  echo "[DEBUG] Called: $FUNCNAME, COMP_WORDS=(\"${COMP_WORDS[@]}\") COMP_CWORD=$COMP_CWORD" >&2');
-  end;
   AddLine(Result, '  cur="${COMP_WORDS[COMP_CWORD]}"');
-  AddLine(Result, '  words=("${COMP_WORDS[@]}")');
-  AddLine(Result, '  cword=$COMP_CWORD');
-  AddLine(Result, '  # Build args for __complete and call the application');
-  AddLine(Result, '  args=()');
-  AddLine(Result, '  for ((i=1;i<cword;i++)); do args+=("${words[i]}"); done');
-  AddLine(Result, '  # If cursor is after a space, append empty token to indicate new word');
-  AddLine(Result, '  if [[ "${COMP_LINE: -1}" == " " ]]; then');
-  AddLine(Result, '    args+=("")');
-  AddLine(Result, '  else');
-  AddLine(Result, '    args+=("${words[cword]}")');
-  AddLine(Result, '  fi');
+  AddLine(Result, '  args=("${COMP_WORDS[@]:1:COMP_CWORD-1}" "$cur")');
   AddLine(Result, '  out=$("$executable" __complete "${args[@]}")');
-  AddLine(Result, '  # Last line is directive in form :<number>');
-  AddLine(Result, '  dir="$(printf "%s\n" "$out" | tail -n1)"');
-  AddLine(Result, '  if [[ $dir =~ ^:([0-9]+)$ ]]; then');
-  AddLine(Result, '    candidates="$(printf "%s\n" "$out" | sed ''$d'')"');
-  AddLine(Result, '    directive=${BASH_REMATCH[1]}');
-  AddLine(Result, '  else');
-  AddLine(Result, '    candidates="$out"');
-  AddLine(Result, '    directive=0');
-  AddLine(Result, '  fi');
+  AddLine(Result, '  directive="${out##*$''\n''}"');
   if DebugMode then
-  begin
-    AddLine(Result, '  # DEBUG: Print completion call information');
-    AddLine(Result,
-      '  echo "[DEBUG] args=(${args[@]}) out=\"$out\" directive=$directive cur=[$cur] candidates=[$candidates]" >&2');
-  end;
-  AddLine(Result, '  # Populate COMPREPLY with matching candidates');
-  AddLine(Result, '  while IFS='''' read -r comp; do');
-  AddLine(Result, '    [[ -z "$comp" ]] && continue');
-  AddLine(Result, '    COMPREPLY+=("$comp")');
-  AddLine(Result, '  done < <(compgen -W "$candidates" -- "$cur")');
+    AddLine(Result, '  echo "[DEBUG] word count=${#args[@]} directive=$directive" >&2');
+  AddLine(Result, '  COMPREPLY=()');
+  AddLine(Result, '  while IFS= read -r comp; do');
+  AddLine(Result, '    [[ -z "$comp" || "$comp" == "$directive" ]] && continue');
+  AddLine(Result, '    [[ "$comp" == "$cur"* ]] && COMPREPLY+=("$comp")');
+  AddLine(Result, '  done <<< "$out"');
+  AddLine(Result, '  if (( ${#COMPREPLY[@]} == 0 )) && [[ "$directive" == :0 ]]; then');
+  AddLine(Result, '    compopt -o default 2>/dev/null || :');
+  AddLine(Result, '  fi');
   AddLine(Result, '  return 0');
   AddLine(Result, '}');
   AddLine(Result, 'complete -F ' + BashFunc + ' -- ' +

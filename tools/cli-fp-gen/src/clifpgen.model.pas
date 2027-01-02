@@ -32,6 +32,8 @@ type
     FDefaultValue: string;
     FAllowedValues: string;
   public
+    Name: string;
+    Variadic: Boolean;
     constructor Create;
     property ShortFlag: string read FShortFlag write FShortFlag;
     property LongFlag: string read FLongFlag write FLongFlag;
@@ -49,13 +51,14 @@ type
     FName: string;
     FDescription: string;
     FParentPath: string;
-    FParameters: TParameterSpecList;
+    FParameters, FArguments: TParameterSpecList;
   public
     constructor Create;
     destructor Destroy; override;
     property Name: string read FName write FName;
     property Description: string read FDescription write FDescription;
     property ParentPath: string read FParentPath write FParentPath; // slash-delimited, empty for root
+    property Arguments: TParameterSpecList read FArguments;
     property Parameters: TParameterSpecList read FParameters;
   end;
 
@@ -112,10 +115,12 @@ constructor TCommandSpec.Create;
 begin
   inherited Create;
   FParameters := TParameterSpecList.Create(True);
+  FArguments := TParameterSpecList.Create(True);
 end;
 
 destructor TCommandSpec.Destroy;
 begin
+  FArguments.Free;
   FParameters.Free;
   inherited Destroy;
 end;

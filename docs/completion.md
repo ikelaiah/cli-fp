@@ -39,6 +39,13 @@ according to its configured completion behavior. Build and try
 [SimpleDemo](examples.md#choose-by-goal) for a runnable command/subcommand
 completion example.
 
+## Positional arguments
+
+The completed words determine the next argument. For an enum the shell
+receives matching choices. After `--`, completion skips flags and commands.
+A path allows file completion by the shell. Regenerate Bash scripts to pick
+up the fallback to filename completion and the updated debug output.
+
 ## Boundaries
 
 Completion-script requests are handled only when they are the first argument.

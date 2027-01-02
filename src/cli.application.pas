@@ -108,6 +108,7 @@ type
   private
     FApp: TCLIApplication;
     FCurrentCommand: ICommand;  // Currently executing command
+    FPositions: TStringList;
     FParsedParams: TStringList; // Parsed command-line parameters
     FParamStartIndex: Integer;  // Index where command parameters start
     FArguments: TStringArray;   // Current arguments, excluding the executable
@@ -135,7 +136,6 @@ type
       Handles both --param=value and -p value formats }
     function ParseCommandLine: Boolean;
     procedure WriteParserTrace(const Text: string);
-    function HandleCurrentCommandVersion: Boolean;
 
     { Returns the current number of arguments. }
     function ArgumentCount: Integer;
@@ -151,9 +151,6 @@ type
 
     { Selects the root or named command and resolves its subcommand path. }
     function SelectCurrentCommand: Boolean;
-
-    { Shows command help when it was requested. }
-    function HandleCurrentCommandHelp: Boolean;
 
     { True when a top-level command has subcommands, so running it alone only
       shows help }
@@ -218,6 +215,7 @@ begin
   FApp := App;
   WriteOutput := OutputWriter;
   WriteErrorOutput := ErrorWriter;
+  FPositions := TStringList.Create;
   FParsedParams := TStringList.Create;
   SetLength(FArguments, Length(Args));
   for i := 0 to High(Args) do
@@ -226,6 +224,7 @@ end;
 
 destructor TInvocation.Destroy;
 begin
+  FPositions.Free;
   FParsedParams.Free;
   inherited;
 end;
@@ -434,52 +433,39 @@ var
   SubCmd: ICommand;
   Children: specialize TArray<ICommand>;
   Names: specialize TArray<string>;
-  i: Integer;
 begin
   Result := False;
   CmdName := ArgumentAt(1);
 
-  if StartsStr('-', CmdName) then
+  if StartsStr('-', CmdName) or (FApp.FCommands.Count = 0) then
   begin
-    if not Assigned(FApp.FRootCommand) then
-    begin
-      WriteError('No command specified');
-      WriteAvailable('commands', CommandNames(FApp.CommandSnapshot));
-      WriteHelpHint;
-      Exit;
-    end;
     FCurrentCommand := FApp.FRootCommand;
     FParamStartIndex := 1;
-    Exit(True);
-  end;
+  end
+  else
+    FCurrentCommand := FindCommand(CmdName);
 
-  FCurrentCommand := FindCommand(CmdName);
   if not Assigned(FCurrentCommand) then
   begin
-    if FApp.FCommands.Count = 0 then
-      WriteError('Unexpected positional argument "' + CmdName + '"')
+    Names := CommandNames(FApp.CommandSnapshot);
+    if FParamStartIndex = 1 then
+      WriteError('No command specified')
     else
     begin
       WriteError('Unknown command "' + CmdName + '"');
-      Names := CommandNames(FApp.CommandSnapshot);
       WriteSuggestion(CmdName, Names);
-      WriteAvailable('commands', Names);
     end;
+    WriteAvailable('commands', Names);
     WriteHelpHint;
     Exit;
   end;
 
-  i := 2;
-  while (i <= ArgumentCount) and not StartsStr('-', ArgumentAt(i)) do
+  while FParamStartIndex <= ArgumentCount do
   begin
-    SubCmdName := ArgumentAt(i);
+    SubCmdName := ArgumentAt(FParamStartIndex);
+    if StartsStr('-', SubCmdName) or (FCurrentCommand = FApp.FRootCommand) then Break;
     Children := FCurrentCommand.SubCommands;
-    if Length(Children) = 0 then
-    begin
-      WriteError('Unexpected positional argument "' + SubCmdName + '"');
-      WriteHelpHint;
-      Exit;
-    end;
+    if Length(Children) = 0 then Break;
     SubCmd := FindCommandByName(Children, SubCmdName);
     if not Assigned(SubCmd) then
     begin
@@ -494,26 +480,8 @@ begin
 
     FCurrentCommand := SubCmd;
     Inc(FParamStartIndex);
-    Inc(i);
   end;
   Result := True;
-end;
-
-function TInvocation.HandleCurrentCommandHelp: Boolean;
-var
-  i: Integer;
-begin
-  Result := True;
-  for i := FParamStartIndex to ArgumentCount do
-    if IsHelpFlag(ArgumentAt(i)) then
-    begin
-      if FCurrentCommand = FApp.FRootCommand then
-        ShowHelp
-      else
-        ShowCommandHelp(FCurrentCommand);
-      Exit;
-    end;
-  Result := False;
 end;
 
 function TInvocation.CurrentCommandIsGroup: Boolean;
@@ -543,10 +511,15 @@ begin
     Exit;
   if not SelectCurrentCommand then
     Exit(1);
-  if HandleCurrentCommandVersion then
-    Exit;
-  if HandleCurrentCommandHelp then
-    Exit;
+  case CommandRequest(FCurrentCommand, FArguments, FParamStartIndex) of
+    rqVersion: begin ShowVersion; Exit; end;
+    rqHelp:
+      begin
+        if FCurrentCommand = FApp.FRootCommand then ShowHelp
+        else ShowCommandHelp(FCurrentCommand);
+        Exit;
+      end;
+  end;
   Result := ExecuteCurrentCommand;
 end;
 
@@ -561,13 +534,13 @@ begin
 
   if not OptionsAreKnown then
     Exit(1);
-  if CurrentCommandIsGroup then
+  if CurrentCommandIsGroup and (FPositions.Count = 0) then
   begin
     ShowCommandHelp(FCurrentCommand);
     Exit(0);
   end;
 
-  Context := BuildContext(FCurrentCommand, FParsedParams, Problem);
+  Context := BuildContext(FCurrentCommand, FParsedParams, FPositions, Problem);
   if not Assigned(Context) then
   begin
     WriteError(Problem);
@@ -591,13 +564,6 @@ begin
   end;
 end;
 
-function TInvocation.HandleCurrentCommandVersion: Boolean;
-begin
-  Result := HasVersionOption(FCurrentCommand, FArguments, FParamStartIndex);
-  if Result then
-    ShowVersion;
-end;
-
 procedure TInvocation.WriteParserTrace(const Text: string);
 begin
   WriteOutput(Text, ccCyan, True);
@@ -612,7 +578,7 @@ begin
   if FApp.FDebugMode then
     Trace := @WriteParserTrace;
   Problem := ParseOptions(FCurrentCommand, FArguments, FParamStartIndex,
-    FParsedParams, Trace);
+    FParsedParams, FPositions, Trace);
   Result := Problem = '';
   if not Result then
   begin
@@ -683,8 +649,7 @@ var
 begin
   Renderer := CreateHelpRenderer;
   try
-    Renderer.ShowCommand(Command.Description, Command.Parameters,
-      Command.SubCommands, CurrentCommandPath);
+    Renderer.ShowCommand(Command, CurrentCommandPath);
   finally
     Renderer.Free;
   end;

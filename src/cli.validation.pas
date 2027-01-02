@@ -12,6 +12,8 @@ procedure ValidateCommandName(const Name, Context: string;
 function IsHelpFlag(const Flag: string): Boolean;
 procedure ValidateParameterDefinition(const Parameter: ICommandParameter;
   const Context: string);
+procedure ValidateArguments(const Slots: array of TArgumentSpec;
+  HasChildren: Boolean; Appending: Boolean = False);
 procedure ValidateCommandTree(const Command: ICommand;
   const Context: string; const AllowEmptyRoot: Boolean = False);
 function CommandTreeContainsName(const Root: ICommand;
@@ -129,6 +131,36 @@ begin
   end;
 end;
 
+procedure ValidateArguments(const Slots: array of TArgumentSpec;
+  HasChildren: Boolean; Appending: Boolean);
+var
+  First, i, j: Integer;
+begin
+  if HasChildren and (Length(Slots) > 0) then
+    raise EArgumentException.Create('A parent command cannot declare arguments');
+  First := 0;
+  if Appending and (Length(Slots) > 0) then First := High(Slots);
+  for i := First to High(Slots) do
+  begin
+    if Trim(Slots[i].Name) = '' then
+      raise EArgumentException.Create('Argument name must not be empty');
+    for j := 0 to i - 1 do
+      if SameText(Slots[i].Name, Slots[j].Name) then
+        raise EArgumentException.Create('Duplicate argument: ' + Slots[i].Name);
+    if (i > 0) and Slots[i - 1].Variadic then
+      raise EArgumentException.Create('A variadic argument must be last');
+    if (i > 0) and Slots[i].Required and not Slots[i - 1].Required then
+      raise EArgumentException.Create('A required argument cannot follow an optional argument');
+    if Slots[i].ParamType = ptEnum then
+    begin
+      if Trim(StringReplace(Slots[i].AllowedValues, '|', '', [rfReplaceAll])) = '' then
+        raise EArgumentException.Create('An enum argument requires choices');
+    end
+    else if Slots[i].AllowedValues <> '' then
+      raise EArgumentException.Create('Only enum arguments accept choices');
+  end;
+end;
+
 procedure WalkCommandTree(const Current: ICommand; const Context: string;
   const IsRoot, AllowEmptyRoot: Boolean; const Active: TStringList);
 var
@@ -149,6 +181,7 @@ begin
       ValidateParameterDefinition(Parameters[i],
         Context + ' command "' + Current.Name + '"');
     Children := Current.SubCommands;
+    ValidateArguments(Current.Arguments, Length(Children) > 0);
     for i := 0 to Length(Children) - 1 do
       WalkCommandTree(Children[i], Context, False, AllowEmptyRoot,
         Active);

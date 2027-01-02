@@ -49,10 +49,10 @@ tree and configuration. A `finally` block frees the invocation on every exit.
 | No arguments | Run the root command through `ExecuteCurrentCommand` if present. Otherwise show help and return 0. |
 | A global request in the first argument | `HandleGlobalRequest` handles help, complete help, version, completion queries or shell script output and returns control without dispatch. The application returns 0. |
 | Another leading option | `SelectCurrentCommand` selects the root and starts parsing at argument 1. Without a root, selection fails with 1. |
-| A command name | Walk the subcommand names up to the first option. Each subcommand advances the option start index. An unknown name or extra word after a leaf fails with 1. |
+| A command name | Walk the subcommand names up to the first option. Each subcommand advances the option start index. Words after a leaf are positional. A root without named commands accepts a leading word. Otherwise use `--` to force root input. |
 
-After selection, `HandleCurrentCommandVersion` runs before
-`HandleCurrentCommandHelp`. Either can end the call with 0 before validation.
+After selection, `CommandRequest` scans up to the first standalone `--`.
+Version takes precedence over help. Either ends the call before validation.
 For example, `SubCommandDemo repo clone --help` shows help even though
 `--url` is required.
 
@@ -61,11 +61,13 @@ For example, `SubCommandDemo repo clone --help` shows help even though
 `ExecuteCurrentCommand` proceeds in this order.
 
 1. `ParseCommandLine` records every option occurrence, including empty
-   values, in command-line order. A syntax error returns 1.
+   values, in command-line order. It collects positional tokens separately.
+   A syntax error returns 1.
 2. `OptionsAreKnown` rejects unknown flags. A named top-level parent with
    no selected child shows help and returns 0 before required-value checks.
 3. `BuildContext` resolves each parameter once, checks required values and
-   validates the effective strings. The first error returns 1 without dispatch.
+   validates the effective strings. `ArgumentError` checks positional values
+   from left to right. The first error returns 1 without dispatch.
 4. A nested `TGroupCommand` shows help for the selected path after validation.
    Other handlers receive the snapshot through `ICommand.Execute(Context)`.
    The application returns the handler's exit code. An exception from the
@@ -80,7 +82,8 @@ contain passwords.
 
 Two shared helpers keep the behaviour consistent.
 
-- `ReadOption` determines token boundaries for version detection and parsing.
+- `ReadToken` determines boundaries for requests, parsing and completion.
+  It preserves every token after `--` and skips positional values in traces.
   A separate token starting with `-` counts as a value only for a negative
   number on an integer or float option. Only long options accept `=value`.
 - `TryGetParameterValue` searches backwards across both aliases without
@@ -90,7 +93,7 @@ Two shared helpers keep the behaviour consistent.
 
 ## Validation
 
-`ParameterValueError` returns the reason a value is invalid, or an empty
+`ValueError` returns the reason a value is invalid, or an empty
 string. `TInvocation` adds the `Error:` prefix and the help hint, on stderr.
 
 | Type | Accepted |
@@ -129,8 +132,8 @@ false
 | `4` | No file completion | Boolean and enum values |
 | `8` | Keep order | Reserved |
 
-Bash reads the directive but does not act on it. The engine offers no
-filesystem candidates. The script renderer returns plain lines. The invocation
+Bash permits default shell completion when the directive is zero and no
+candidate matches. The engine leaves filesystem lookup to the shell. The script renderer returns plain lines. The invocation
 sends the script to stdout and any shell configuration warning to stderr.
 
 ## Console
@@ -145,6 +148,7 @@ sends the script to stdout and any shell configuration warning to stderr.
 
 | Suite | Covers |
 | --- | --- |
+| `tests/test_arguments.pas` | Positional registration, binding, help, completion and literal tokens |
 | `tests/test_application.pas` | Application setup and registration |
 | `tests/test_commands.pas` | Command trees, root commands and dispatch |
 | `tests/test_execution.pas` | Repeated calls, command isolation and recovery after errors |

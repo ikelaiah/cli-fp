@@ -2,7 +2,7 @@
 
 **Status** Accepted for v2.0 in [#67](https://github.com/ikelaiah/cli-fp/pull/67).
 Alpha.1 implements context and dispatch. Alpha.2 isolates output, removes
-legacy hooks and reserves help flags. Positional slots are still planned.
+legacy hooks and reserves help flags. Alpha.3 implements positional slots and the terminator.
 See the [1.x execution flow](https://github.com/ikelaiah/cli-fp/blob/v1.10.0/docs/technical-docs.md#execution-flow).
 
 ## Decision

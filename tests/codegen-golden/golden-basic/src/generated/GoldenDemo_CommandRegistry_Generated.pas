@@ -27,6 +27,7 @@ begin
   RootCommand := GoldenDemo_RootCommand.TRootCommand.Create;
   RootCommand.UpdateDescription('Run the default greeting');
   RootCommand.AddStringParameter('-r', '--root-name', 'Name for the root greeting', False, 'World');
+  RootCommand.AddArgument('file', 'Input files', ptPath, False, True, '');
   Result := RootCommand;
 end;
 
@@ -42,6 +43,7 @@ begin
   CmdGreet.AddStringParameter('-n', '--name', 'Name to greet', False, 'World');
   CmdGreet.AddFlag('-d', '--verbose', 'Verbose output', 'false');
   CmdGreet.AddEnumParameter('-m', '--mode', 'Greeting mode', 'normal|formal', False, 'normal');
+  CmdGreet.AddArgument('language', 'Language', ptEnum, True, False, 'en|fr');
   App.RegisterCommand(CmdGreet);
   CmdRepo := TRepoCommand.Create;
   CmdRepo.UpdateDescription('Repository tools');

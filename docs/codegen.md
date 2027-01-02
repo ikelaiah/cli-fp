@@ -132,8 +132,9 @@ path such as `repo/remote` in `parent` to make a nested command. A
 | root | `schemaVersion` | Required schema version; current generator supports `1`. |
 | `app` | `name`, `version` | Application name and display version. `version` defaults to `0.1.0` when omitted. |
 | `app` | `programFile` | Required project-relative `.lpr` path under `src/`; use `/` in new specs. |
-| `rootCommand` | `description`, `parameters` | Optional default action for `myapp [options]`. |
-| `commands[]` | `name`, `parent`, `description`, `parameters` | Named commands. `parent` is empty for a top-level command or a slash path such as `repo`. |
+| `rootCommand` | `description`, `parameters`, `arguments` | Optional default action for `myapp [options]`. |
+| `commands[]` | `name`, `parent`, `description`, `parameters`, `arguments` | Named commands. `parent` is empty for a top-level command or a slash path such as `repo`. |
+| `arguments[]` | `name`, `description`, `kind`, `required`, `variadic`, `allowedValues` | Ordered positional definitions on a root or leaf. |
 | `parameters[]` | `kind`, `short`, `long`, `description`, `required`, `default`, `allowedValues` | An option definition. At least one of `short` or `long` is required; flags are case-insensitive and unique within a command. |
 
 Use `short` such as `-d`, `long` such as `--verbose`, or both. Long flags must
@@ -146,8 +147,25 @@ list and a non-empty default must match one listed value case-insensitively,
 using the same quoting and comparison behavior as the runtime. For example,
 `"normal mode"|fast mode` accepts `NORMAL MODE` as a default.
 
-Supported parameter kinds are `string`, `integer`, `float`, `flag`, `boolean`,
-`path`, `enum`, `datetime`, `array`, `password`, and `url`.
+### Positional arguments
+
+Existing specs can omit `arguments`. For example, this command accepts a
+required mode followed by zero or more files.
+
+```json
+{
+  "name": "send",
+  "description": "Send files",
+  "arguments": [
+    { "name": "mode", "kind": "enum", "allowedValues": "fast|safe" },
+    { "name": "file", "kind": "path", "required": false, "variadic": true }
+  ]
+}
+```
+
+The defaults are `string`, required and non-variadic. Use any parameter kind
+except `flag`. Arguments have no flag aliases or defaults. Only enums take
+choices. See [registration rules](commands.md#positional-arguments).
 
 ## Safe regeneration
 

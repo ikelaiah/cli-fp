@@ -13,17 +13,12 @@ function FindParameterByFlag(const Command: ICommand;
   const Flag: string): ICommandParameter; overload;
 function SplitAllowedValues(const AllowedValues: string): TStringList;
 { Return a validated snapshot, or nil and the first diagnostic. }
-function BuildContext(const Command: ICommand; const Parsed: TStrings;
+function BuildContext(const Command: ICommand; const Parsed, Positions: TStrings;
   out Problem: string): IExecutionContext;
 function TryGetParameterValue(const Param: ICommandParameter;
   const ParsedParams: TStrings; out Value: string): Boolean;
 { Returns the flag that best identifies Param in messages: long, else short. }
 function DisplayFlag(const Param: ICommandParameter): string;
-
-{ Explains why Value is invalid for Param, or returns an empty string when it
-  is valid. }
-function ParameterValueError(const Param: ICommandParameter;
-  const Value: string): string;
 
 function RedactParameterValue(const Command: ICommand; const Flag,
   Value: string): string;
@@ -153,8 +148,7 @@ begin
   Result := TryStrToDateTime(Value, Parsed, Settings);
 end;
 
-function ParameterValueError(const Param: ICommandParameter;
-  const Value: string): string;
+function ValueError(Kind: TParameterType; const Choices, Value, LabelText: string): string;
 var
   Valid: Boolean;
   Expected: string;
@@ -163,7 +157,7 @@ var
 begin
   Valid := True;
   Expected := '';
-  case Param.ParamType of
+  case Kind of
     ptInteger:
       begin
         Valid := TryStrToInt(Value, IntValue);
@@ -186,10 +180,10 @@ begin
       end;
     ptEnum:
       begin
-        Valid := IsAllowedValue(Param.AllowedValues, Value);
+        Valid := IsAllowedValue(Choices, Value);
         if not Valid then
           Expected := 'one of: ' +
-            StringReplace(Param.AllowedValues, '|', ', ', [rfReplaceAll]);
+            StringReplace(Choices, '|', ', ', [rfReplaceAll]);
       end;
     ptDateTime:
       begin
@@ -202,7 +196,7 @@ begin
   if Valid then
     Result := ''
   else
-    Result := Format('Parameter "%s" must be %s', [DisplayFlag(Param), Expected]);
+    Result := LabelText + ' must be ' + Expected;
 end;
 
 function RedactParameterValue(const Command: ICommand; const Flag,
@@ -244,6 +238,7 @@ type
   TExecutionContext = class(TInterfacedObject, IExecutionContext)
   private
     FOptions: array of TResolvedOption;
+    FArguments: TStringArray;
   public
     function TryGetOption(const Flag: string; out Value: string): Boolean;
     function ArgumentCount: Integer;
@@ -268,16 +263,36 @@ end;
 
 function TExecutionContext.ArgumentCount: Integer;
 begin
-  Result := 0;
+  Result := Length(FArguments);
 end;
 
 function TExecutionContext.ArgumentAt(Index: Integer): string;
 begin
-  Result := '';
-  raise ERangeError.CreateFmt('Argument index %d out of range', [Index]);
+  if (Index < 0) or (Index >= ArgumentCount) then
+    raise ERangeError.CreateFmt('Argument index %d out of range', [Index]);
+  Result := FArguments[Index];
 end;
 
-function BuildContext(const Command: ICommand; const Parsed: TStrings;
+function ArgumentError(const Slots: array of TArgumentSpec; Positions: TStrings): string;
+var
+  i, Slot: Integer;
+begin
+  Result := '';
+  Slot := 0;
+  for i := 0 to Positions.Count - 1 do
+  begin
+    if Slot > High(Slots) then
+      Exit('Unexpected positional argument at position ' + IntToStr(i + 1));
+    Result := ValueError(Slots[Slot].ParamType, Slots[Slot].AllowedValues,
+      Positions[i], 'Argument "' + Slots[Slot].Name + '"');
+    if Result <> '' then Exit;
+    if not Slots[Slot].Variadic then Inc(Slot);
+  end;
+  if (Positions.Count < Length(Slots)) and Slots[Positions.Count].Required then
+    Result := 'Required argument "' + Slots[Positions.Count].Name + '" not provided';
+end;
+
+function BuildContext(const Command: ICommand; const Parsed, Positions: TStrings;
   out Problem: string): IExecutionContext;
 var
   Params: specialize TArray<ICommandParameter>;
@@ -299,14 +314,18 @@ begin
       ShortFlag := Param.ShortFlag;
       HasValue := TryGetParameterValue(Param, Parsed, Value);
       if HasValue then
-        Problem := ParameterValueError(Param, Value)
+        Problem := ValueError(Param.ParamType, Param.AllowedValues, Value,
+          'Parameter "' + DisplayFlag(Param) + '"')
       else if Param.Required then
         Problem := 'Required parameter "' + DisplayFlag(Param) + '" not provided';
     end;
     if Problem <> '' then
       Exit;
   end;
+  Problem := ArgumentError(Command.Arguments, Positions);
+  if Problem <> '' then Exit;
   Context := TExecutionContext.Create;
+  Context.FArguments := Positions.ToStringArray;
   Context.FOptions := Options;
   Result := Context;
 end;

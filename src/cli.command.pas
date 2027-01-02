@@ -18,6 +18,7 @@ type
     FName: string;              // Command name used in CLI
     FDescription: string;       // Command description for help
     FParameters: array of ICommandParameter;    // Command parameters
+    FArguments: specialize TArray<TArgumentSpec>;
     FSubCommands: array of ICommand;           // Nested subcommands
   protected
     { Gets the command name
@@ -165,6 +166,10 @@ type
     procedure AddUrlParameter(const ShortFlag, LongFlag, Description: string;
       Required: Boolean = False; const DefaultValue: string = '');
     
+    procedure AddArgument(const Name, Description: string;
+      ParamType: TParameterType = ptString; Required: Boolean = True;
+      Variadic: Boolean = False; const AllowedValues: string = '');
+
     { Adds a subcommand to this command
       @param Command The subcommand to add }
     procedure AddSubCommand(const Command: ICommand);
@@ -343,6 +348,7 @@ var
 begin
   if not Assigned(Command) then
     raise EArgumentNilException.Create('Subcommand cannot be nil');
+  ValidateArguments(FArguments, True);
   ValidateCommandName(Command.Name, 'Subcommand');
   ValidateCommandTree(Command, 'Subcommand');
   if CommandTreeContainsName(Command, Name) then
@@ -358,9 +364,26 @@ begin
   FSubCommands[High(FSubCommands)] := Command;
 end;
 
+procedure TBaseCommand.AddArgument(const Name, Description: string;
+  ParamType: TParameterType; Required, Variadic: Boolean; const AllowedValues: string);
+var
+  Slot: TArgumentSpec;
+  Slots: specialize TArray<TArgumentSpec>;
+begin
+  Slot.Name := Name;
+  Slot.Description := Description;
+  Slot.ParamType := ParamType;
+  Slot.Required := Required;
+  Slot.Variadic := Variadic;
+  Slot.AllowedValues := AllowedValues;
+  Slots := Concat(FArguments, [Slot]);
+  ValidateArguments(Slots, Length(FSubCommands) > 0, True);
+  FArguments := Slots;
+end;
+
 function TBaseCommand.GetArguments: specialize TArray<TArgumentSpec>;
 begin
-  Result := nil;
+  Result := Copy(FArguments);
 end;
 
 function TGroupCommand.Execute(const Context: IExecutionContext): Integer;

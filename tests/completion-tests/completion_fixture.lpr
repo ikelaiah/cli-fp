@@ -29,6 +29,7 @@ begin
     Deploy.AddStringParameter('-o', '--output', 'Output file');
     Target := TCompletionFixtureCommand.Create('target', 'Manage targets');
     Target.AddFlag('-f', '--force', 'Force the operation');
+    Target.AddArgument('region', 'Region', ptEnum, False, False, 'north|south|west coast');
     Deploy.AddSubCommand(Target);
     App.RegisterCommand(Deploy);
     ExitCode := App.Execute;

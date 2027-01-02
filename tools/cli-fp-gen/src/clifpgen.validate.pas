@@ -166,6 +166,36 @@ begin
   end;
 end;
 
+procedure ValidateInputs(const LabelText: string; Cmd: TCommandSpec);
+var
+  i, j: Integer;
+  Arg: TParameterSpec;
+begin
+  ValidateParameters(LabelText, Cmd.Parameters);
+  for i := 0 to Cmd.Arguments.Count - 1 do
+  begin
+    Arg := Cmd.Arguments[i];
+    if Trim(Arg.Name) = '' then raise Exception.Create(LabelText + ': empty argument name');
+    for j := 0 to i - 1 do
+      if SameText(Arg.Name, Cmd.Arguments[j].Name) then
+        raise Exception.Create(LabelText + ': duplicate argument ' + Arg.Name);
+    if Arg.Variadic and (i <> Cmd.Arguments.Count - 1) then
+      raise Exception.Create(LabelText + ': variadic argument must be last');
+    if (i > 0) and Arg.Required and not Cmd.Arguments[i-1].Required then
+      raise Exception.Create(LabelText + ': required argument after optional argument');
+    if (Arg.Kind = pkFlag) or (Arg.ShortFlag <> '') or (Arg.LongFlag <> '') or
+      (Arg.DefaultValue <> '') then
+      raise Exception.Create(LabelText + ': arguments cannot have flags or defaults');
+    if Arg.Kind = pkEnum then
+    begin
+      if Trim(StringReplace(Arg.AllowedValues, '|', '', [rfReplaceAll])) = '' then
+        raise Exception.Create(LabelText + ': enum argument requires choices');
+    end
+    else if Arg.AllowedValues <> '' then
+      raise Exception.Create(LabelText + ': only enum arguments accept choices');
+  end;
+end;
+
 procedure ValidateProjectSpec(const Spec: TProjectSpec);
 var
   SeenPaths, SeenGeneratedNames: TStringList;
@@ -207,7 +237,7 @@ begin
   begin
     if Trim(Spec.RootCommand.Description) = '' then
       Spec.RootCommand.Description := 'Default application command';
-    ValidateParameters('Root command', Spec.RootCommand.Parameters);
+    ValidateInputs('Root command', Spec.RootCommand);
   end;
 
   SeenPaths := TStringList.Create;
@@ -246,7 +276,7 @@ begin
           raise Exception.CreateFmt(
             'Duplicate root command name "%s"', [Cmd.Name]);
       end;
-      SeenPaths.Add(AnsiLowerCase(FullPath));
+      SeenPaths.AddObject(AnsiLowerCase(FullPath), Cmd);
 
       GeneratedName := MakeCommandUnitName(Spec.AppName, FullPath);
       ConflictIndex := SeenGeneratedNames.IndexOf(GeneratedName);
@@ -260,7 +290,7 @@ begin
       end;
       SeenGeneratedNames.AddObject(GeneratedName, Cmd);
 
-      ValidateParameters('Command "' + FullPath + '"', Cmd.Parameters);
+      ValidateInputs('Command "' + FullPath + '"', Cmd);
     end;
 
     for i := 0 to Spec.Commands.Count - 1 do
@@ -268,11 +298,14 @@ begin
       Cmd := Spec.Commands[i];
       if Cmd.ParentPath <> '' then
       begin
-        if SeenPaths.IndexOf(AnsiLowerCase(Cmd.ParentPath)) < 0 then
+        ConflictIndex := SeenPaths.IndexOf(AnsiLowerCase(Cmd.ParentPath));
+        if ConflictIndex < 0 then
           raise Exception.CreateFmt(
             'Command "%s" references missing parent "%s"',
             [CommandFullPath(Cmd), Cmd.ParentPath]
           );
+        if TCommandSpec(SeenPaths.Objects[ConflictIndex]).Arguments.Count > 0 then
+          raise Exception.Create('Parent command cannot declare arguments: ' + Cmd.ParentPath);
       end;
     end;
   finally

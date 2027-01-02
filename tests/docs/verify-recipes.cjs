@@ -152,6 +152,15 @@ try {
   expect(howNested, ['repo'], 'Clone a repository');
   for (let i = 0; i < commandBlocks.length; i += 2) {
     const exe = compile(program(commandBlocks[i], commandBlocks[i + 1]));
+    if (commandBlocks[i].includes('TCopyCommand')) {
+      expect(exe, ['copy', 'a', 'b'], 'a -> b');
+      expect(exe, ['copy', '--', '--help', '--'], '--help -> --');
+      expect(exe, ['copy', '--quiet=false', 'a', 'b'], 'a -> b');
+      assert.equal(run(exe, ['copy', 'a', '-q', 'b']), '');
+      expect(exe, ['copy', 'a'], 'Required argument "target"', 1);
+      expect(exe, ['copy', '--help'], 'copy [options] <source> <target>');
+      continue;
+    }
     const args = [[], ['greet', '--name', 'Ada'], ['repo', 'clone', '--url', 'https://example.com/project.git']][i / 2];
     expect(exe, args, ['Running the default action', 'Hello from greet', 'Cloning a repository'][i / 2]);
     expect(exe, [...args, '-v'], 'version 1.0.0');

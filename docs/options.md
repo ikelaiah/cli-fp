@@ -80,6 +80,11 @@ Equals syntax is supported for long options only: `-n=Ada` is an error, use
 `-h`, `--help`, `-v` and `--version`, including case variants, are reserved
 at root, named and nested scopes. Use `-d` or long-only `--verbose` for verbosity.
 
+With [positional arguments](commands.md#positional-arguments), a bare Boolean
+flag consumes no following word. Use `--quiet=false` to set an explicit value.
+A short-only Boolean supports bare presence only on these commands.
+Without positional definitions, `--quiet false` continues to work.
+
 ## Use a validated value
 
 Values are currently exposed as strings, even after integer, float, Boolean,

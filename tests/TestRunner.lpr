@@ -6,7 +6,7 @@ uses
   Classes, consoletestrunner, Test_Application, Test_Commands, Test_Parameters,
   Test_Parsing, Test_Internal_Parser, Test_Help, Test_Terminal,
   Test_Completion_Scripts, Test_Release_161, Test_Output, Test_Execution,
-  Test_Suggestions;
+  Test_Suggestions, Test_Arguments;
 
 type
 

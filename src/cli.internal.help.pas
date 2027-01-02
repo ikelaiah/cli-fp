@@ -42,9 +42,7 @@ type
       const ARootCommand: ICommand; const ACommands: TCommandArray;
       const AWriter: TCLIWriter);
     procedure ShowGeneral;
-    procedure ShowCommand(const Description: string;
-      const Parameters: array of ICommandParameter;
-      const SubCommands: array of ICommand; const CommandPath: string);
+    procedure ShowCommand(const Command: ICommand; const CommandPath: string);
     procedure ShowComplete;
   end;
 
@@ -136,6 +134,38 @@ begin
   Result := Param.Description;
   if Hints <> '' then
     Result := Trim(Result + ' (' + Hints + ')');
+end;
+
+function ArgumentCaption(const Slot: TArgumentSpec): string;
+begin
+  if Slot.Required then Result := '<' + Slot.Name + '>'
+  else Result := '[' + Slot.Name + ']';
+  if Slot.Variadic then Result := Result + '...';
+end;
+
+function ArgumentUsage(const Command: ICommand): string;
+var
+  Slot: TArgumentSpec;
+begin
+  Result := '';
+  for Slot in Command.Arguments do
+    Result := Result + ' ' + ArgumentCaption(Slot);
+end;
+
+function ArgumentRows(const Command: ICommand): THelpRows;
+var
+  Slot: TArgumentSpec;
+  Details: string;
+begin
+  Result := nil;
+  for Slot in Command.Arguments do
+  begin
+    Details := Slot.Description;
+    if Slot.ParamType = ptEnum then
+      Details := Trim(Details + ' (one of: ' +
+        StringReplace(Slot.AllowedValues, '|', ', ', [rfReplaceAll]) + ')');
+    AddRow(Result, ArgumentCaption(Slot), Details);
+  end;
 end;
 
 function ParameterRows(const Parameters: array of ICommandParameter): THelpRows;
@@ -272,13 +302,14 @@ begin
   if not Assigned(FRootCommand) then
     WriteUsage([CommandForm])
   else if Length(FCommands) = 0 then
-    WriteUsage([FExecutableName + ' [options]'])
+    WriteUsage([FExecutableName + ' [options]' + ArgumentUsage(FRootCommand)])
   else
-    WriteUsage([FExecutableName + ' [options]', CommandForm]);
+    WriteUsage([FExecutableName + ' [options]' + ArgumentUsage(FRootCommand), CommandForm]);
 
   if Assigned(FRootCommand) then
   begin
     WriteParagraph(FRootCommand.Description);
+    WriteSection('Arguments:', ArgumentRows(FRootCommand));
     WriteSection('Options:', ParameterRows(FRootCommand.Parameters));
   end;
   WriteSection('Commands:', CommandRows(FCommands));
@@ -288,24 +319,24 @@ begin
     WriteFooter(FExecutableName);
 end;
 
-procedure TCLIHelpRenderer.ShowCommand(const Description: string;
-  const Parameters: array of ICommandParameter;
-  const SubCommands: array of ICommand; const CommandPath: string);
+procedure TCLIHelpRenderer.ShowCommand(const Command: ICommand;
+  const CommandPath: string);
 var
   CommandPrefix: string;
 begin
   CommandPrefix := FExecutableName + ' ' + CommandPath;
-  if Length(SubCommands) > 0 then
+  if Length(Command.SubCommands) > 0 then
     WriteUsage([CommandPrefix + ' <command> [options]'])
   else
-    WriteUsage([CommandPrefix + ' [options]']);
-  WriteParagraph(Description);
+    WriteUsage([CommandPrefix + ' [options]' + ArgumentUsage(Command)]);
+  WriteParagraph(Command.Description);
 
-  WriteSection('Commands:', CommandRows(SubCommands));
-  WriteSection('Options:', ParameterRows(Parameters));
+  WriteSection('Commands:', CommandRows(Command.SubCommands));
+  WriteSection('Arguments:', ArgumentRows(Command));
+  WriteSection('Options:', ParameterRows(Command.Parameters));
   WriteSection('Global options:', CommandOptionRows);
 
-  if Length(SubCommands) > 0 then
+  if Length(Command.SubCommands) > 0 then
     WriteFooter(CommandPrefix);
 end;
 
@@ -322,6 +353,7 @@ begin
     WriteLine(Indent + Path)
   else
     WriteLine(Indent + Path + ' - ' + Command.Description);
+  WriteRows(ArgumentRows(Command), Indent + Indent);
   WriteRows(ParameterRows(Command.Parameters), Indent + Indent);
   for SubCommand in Command.SubCommands do
     ShowCompleteCommand(SubCommand, Path + ' ');
@@ -338,7 +370,10 @@ begin
     WriteParagraph('Complete reference for all commands and options.');
 
   if Assigned(FRootCommand) then
+  begin
+    WriteSection('Arguments:', ArgumentRows(FRootCommand));
     WriteSection('Options:', ParameterRows(FRootCommand.Parameters));
+  end;
   WriteSection('Global options:', GlobalOptionRows);
 
   if Length(FCommands) = 0 then

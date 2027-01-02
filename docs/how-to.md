@@ -371,8 +371,8 @@ place to expose password values.
 
 ## How do I do something cli-fp does not support?
 
-Read [current limitations](limitations.md) first. In particular, positional
-arguments, the `--` terminator, inherited global options, typed parameter access, and dynamic
+Read [current limitations](limitations.md) first. Inherited global options,
+typed parameter access, and dynamic
 completion callbacks are not current features. Build a small application-level
 adapter if it fits your program, or open an issue with the command line and
 behavior you need. Planned roadmap work is not a released contract.

@@ -11,7 +11,7 @@ type
   TParserTests = class(TTestCase)
   private
     FCommand: ICommand;
-    FParams, FTrace: TStringList;
+    FParams, FPositions, FTrace: TStringList;
     procedure Capture(const Text: string);
   protected
     procedure SetUp; override;
@@ -38,12 +38,14 @@ begin
   Cmd.AddIntegerParameter('-c', '--count', 'Count');
   Cmd.AddPasswordParameter('-p', '--password', 'Password');
   FParams := TStringList.Create;
+  FPositions := TStringList.Create;
   FTrace := TStringList.Create;
 end;
 
 procedure TParserTests.TearDown;
 begin
   FTrace.Free;
+  FPositions.Free;
   FParams.Free;
   FCommand := nil;
 end;
@@ -57,7 +59,7 @@ procedure TParserTests.KeepsOrderedOccurrencesFromSelectedCommand;
 begin
   AssertEquals('', ParseOptions(FCommand,
     ['repo', 'show', '--name=A=B', '-n', 'Ada', '--name=', '-c', '-3'],
-    3, FParams));
+    3, FParams, FPositions));
   AssertEquals(4, FParams.Count);
   AssertEquals('--name=A=B', FParams[0]);
   AssertEquals('-n=Ada', FParams[1]);
@@ -67,17 +69,18 @@ end;
 
 procedure TParserTests.VersionScanRespectsValueBoundaries;
 begin
-  AssertFalse(HasVersionOption(FCommand, ['--name=--version'], 1));
-  AssertTrue(HasVersionOption(FCommand, ['-c', '-3', '-V'], 1));
-  AssertTrue(HasVersionOption(FCommand, ['--name', '--version'], 1));
-  AssertFalse(HasVersionOption(FCommand, ['--name=Ada', 'extra', '-v'], 1));
+  AssertFalse(rqVersion = CommandRequest(FCommand, ['--name=--version'], 1));
+  AssertTrue(rqVersion = CommandRequest(FCommand, ['-c', '-3', '-V'], 1));
+  AssertTrue(rqVersion = CommandRequest(FCommand, ['--name', '--version'], 1));
+  AssertTrue(rqVersion = CommandRequest(FCommand, ['--name=Ada', 'extra', '-v'], 1));
+  AssertTrue(rqRun = CommandRequest(FCommand, ['--', '--help', '-v'], 1));
 end;
 
 procedure TParserTests.SyntaxErrorKeepsOnlyParsedPrefix;
 begin
   FParams.Add('--name=old');
-  AssertEquals('Unexpected positional argument "extra"',
-    ParseOptions(FCommand, ['-n', 'Ada', 'extra', '-c', '4'], 1, FParams));
+  AssertEquals('Short option "-n" takes a separate value; use "-n <value>"',
+    ParseOptions(FCommand, ['-n', 'Ada', '-n=extra', '-c', '4'], 1, FParams, FPositions));
   AssertEquals(1, FParams.Count);
   AssertEquals('-n=Ada', FParams[0]);
 end;
@@ -87,13 +90,13 @@ var
   Problem: string;
 begin
   Problem := ParseOptions(FCommand, ['--password=dummy', '-p', 'dummy'],
-    1, FParams, @Capture);
+    1, FParams, FPositions, @Capture);
   AssertEquals('', Problem);
   AssertEquals('--password=dummy', FParams[0]);
   AssertTrue(Pos('[REDACTED]', FTrace.Text) > 0);
   AssertEquals(0, Pos('dummy', FTrace.Text));
 
-  Problem := ParseOptions(FCommand, ['-p=dummy'], 1, FParams, @Capture);
+  Problem := ParseOptions(FCommand, ['-p=dummy'], 1, FParams, FPositions, @Capture);
   AssertEquals('Short option "-p" takes a separate value; use "-p <value>"', Problem);
   AssertEquals(0, Pos('dummy', FTrace.Text));
 end;

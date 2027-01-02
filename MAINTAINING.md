@@ -23,8 +23,8 @@ parser. The [contribution guide](CONTRIBUTING.md#testing) lists the test command
 
 Keep setup in `TCLIApplication` and per-call dispatch in `TInvocation`. Extract a helper
 when you can name the rule it owns and test it independently. For example,
-a change to how an option consumes its value belongs in `ReadOption` because
-version detection and parsing both use it. Test both paths.
+a change to how an option consumes its value belongs in `ReadToken` because
+request detection, parsing and completion all use it. Test all three paths.
 
 Prefer existing units and the Free Pascal libraries. Explain the concrete
 need and platform cost of a new dependency. When adding an internal unit,
