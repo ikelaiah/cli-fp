@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-alpha.3] - 2027-01-02
+
 ### Added
 
 - v2.0.0-alpha.3 supports [positional arguments](docs/commands.md#positional-arguments)
@@ -809,7 +811,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.2...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.3...HEAD
+[2.0.0-alpha.3]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.2...v2.0.0-alpha.3
 [2.0.0-alpha.2]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.1...v2.0.0-alpha.2
 [2.0.0-alpha.1]: https://github.com/ikelaiah/cli-fp/compare/v1.10.0...v2.0.0-alpha.1
 [1.10.0]: https://github.com/ikelaiah/cli-fp/compare/v1.9.2...v1.10.0

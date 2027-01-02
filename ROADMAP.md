@@ -17,6 +17,7 @@ See the [accepted design and migration plan](docs/decisions/ADR-003-execution-co
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v2.0.0-alpha.3 | 2027-01-02 | Typed positional arguments and the `--` terminator (prerelease) |
 | v2.0.0-alpha.2 | 2027-01-01 | Separate output streams and removal of legacy hooks (prerelease) |
 | v2.0.0-alpha.1 | 2027-01-01 | Explicit execution contexts and `App.Run` (prerelease) |
 | v1.10.0 | 2027-01-01 | Runtime maintenance and lower memory use for typo suggestions |
