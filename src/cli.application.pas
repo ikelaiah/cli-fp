@@ -412,7 +412,7 @@ begin
       WriteErrorOutput('  echo "source $(pwd)/myapp-completion.sh" >> ~/.bashrc');
       WriteErrorOutput('');
     end;
-    WriteScript(RenderBashCompletionScript(FApp.FName, FApp.CommandSnapshot, FApp.FRootCommand,
+    WriteScript(RenderBashCompletionScript(FApp.FName,
       ExtractFileName(ParamStr(0)), ParamStr(0), FApp.FDebugMode));
     Exit;
   end;

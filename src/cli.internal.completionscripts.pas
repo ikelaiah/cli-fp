@@ -8,14 +8,10 @@ unit CLI.Internal.CompletionScripts;
 
 interface
 
-uses
-  CLI.Interfaces;
-
 type
   TCompletionScript = array of string;
 
 function RenderBashCompletionScript(const ApplicationName: string;
-  const Commands: array of ICommand; const RootCommand: ICommand;
   const ExecutableName, ExecutablePath: string;
   const DebugMode: Boolean): TCompletionScript;
 
@@ -25,7 +21,7 @@ function RenderPowerShellCompletionScript(const ExecutableName,
 implementation
 
 uses
-  SysUtils, CLI.Internal.Commands;
+  SysUtils;
 
 procedure AddLine(var Script: TCompletionScript; const Text: string);
 begin
@@ -66,50 +62,10 @@ begin
     Result := 'cli';
 end;
 
-procedure AddBashEntry(var Script: TCompletionScript; const Path: string;
-  const Children: array of ICommand; const Cmd: ICommand;
-  const Globals: array of string);
-var
-  Param: ICommandParameter;
-  Flags: string;
-begin
-  // Preserve the script's spacing, including an empty long alias.
-  Flags := '';
-  if Assigned(Cmd) then
-    for Param in Cmd.Parameters do
-    begin
-      if Flags <> '' then
-        Flags := Flags + ' ';
-      Flags := Flags + Param.LongFlag;
-      if Param.ShortFlag <> '' then
-        Flags := Flags + ' ' + Param.ShortFlag;
-    end;
-  if Flags <> '' then
-    Flags := Flags + ' ';
-  AddLine(Script, 'tree[' + QuoteForBash(Path + '|subcommands') + ']=' +
-    QuoteForBash(string.Join(' ', CommandNames(Children))));
-  AddLine(Script, 'tree[' + QuoteForBash(Path + '|params') + ']=' +
-    QuoteForBash(Flags + string.Join(' ', Globals)));
-end;
-
-procedure AddBashTree(var Script: TCompletionScript; const Cmd: ICommand;
-  const Path: string);
-var
-  Sub: ICommand;
-  Children: specialize TArray<ICommand>;
-begin
-  Children := Cmd.SubCommands;
-  AddBashEntry(Script, Path, Children, Cmd, CommandFlags);
-  for Sub in Children do
-    AddBashTree(Script, Sub, Path + ' ' + Sub.Name);
-end;
-
 function RenderBashCompletionScript(const ApplicationName: string;
-  const Commands: array of ICommand; const RootCommand: ICommand;
   const ExecutableName, ExecutablePath: string;
   const DebugMode: Boolean): TCompletionScript;
 var
-  Cmd: ICommand;
   BashFunc: string;
 begin
   Result := nil;
@@ -117,12 +73,6 @@ begin
     '_completions';
 
   AddLine(Result, '#!/bin/bash');
-  AddLine(Result, 'declare -A tree');
-
-  AddBashEntry(Result, '__root__', Commands, RootCommand, RootFlags);
-  for Cmd in Commands do
-    AddBashTree(Result, Cmd, Cmd.Name);
-
   AddLine(Result, '');
   AddLine(Result, BashFunc + '()');
   AddLine(Result, '{');
@@ -136,9 +86,9 @@ begin
     AddLine(Result, '  echo "[DEBUG] word count=${#args[@]} directive=$directive" >&2');
   AddLine(Result, '  COMPREPLY=()');
   AddLine(Result, '  while IFS= read -r comp; do');
-  AddLine(Result, '    [[ -z "$comp" || "$comp" == "$directive" ]] && continue');
+  AddLine(Result, '    [[ -z "$comp" ]] && continue');
   AddLine(Result, '    [[ "$comp" == "$cur"* ]] && COMPREPLY+=("$comp")');
-  AddLine(Result, '  done <<< "$out"');
+  AddLine(Result, '  done <<< "${out%"$directive"}"');
   AddLine(Result, '  if (( ${#COMPREPLY[@]} == 0 )) && [[ "$directive" == :0 ]]; then');
   AddLine(Result, '    compopt -o default 2>/dev/null || :');
   AddLine(Result, '  fi');
@@ -168,21 +118,11 @@ begin
   AddLine(Result, '  $argsList = @($words | Select-Object -Skip 1)');
   AddLine(Result, '  if ($line.EndsWith(" ")) { $argsList += "" }');
   AddLine(Result, '$cliFpExecutable = ' + QuoteForPowerShell(ExecutablePath));
-  AddLine(Result, '  $out = & $cliFpExecutable __complete @argsList 2>$null');
-  AddLine(Result, '  if (-not $out) { return @() }');
-  AddLine(Result, '  # Extract directive and candidates');
-  AddLine(Result, '  $directive = 0');
-  AddLine(Result, '  $candidates = @()');
-  AddLine(Result, '  foreach ($line in $out) {');
-  AddLine(Result, '    if ($line -match "^:([0-9]+)$") {');
-  AddLine(Result, '      $directive = [int]$Matches[1]');
-  AddLine(Result, '    } else {');
-  AddLine(Result, '      $candidates += $line');
-  AddLine(Result, '    }');
-  AddLine(Result, '  }');
+  AddLine(Result, '  $out = @(& $cliFpExecutable __complete @argsList 2>$null)');
+  AddLine(Result, '  if ($out.Count -lt 2 -or $out[-1] -notmatch "^:([0-9]+)$") { return @() }');
+  AddLine(Result, '  $directive = [int]$Matches[1]');
   AddLine(Result, '  $results = @()');
-  AddLine(Result, '  if ($candidates.Count -eq 0) { return @() }');
-  AddLine(Result, '  foreach ($c in $candidates) {');
+  AddLine(Result, '  foreach ($c in $out[0..($out.Count - 2)]) {');
   AddLine(Result, '    # Skip empty candidates');
   AddLine(Result, '    if ([string]::IsNullOrWhiteSpace($c)) { continue }');
   AddLine(Result, '    # Filter by prefix');

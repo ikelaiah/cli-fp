@@ -87,11 +87,25 @@ check that the directive is present before the `uses` clause.
 
 ## What the program does
 
-- `TBaseCommand` supplies parameter registration and lookup.
+- Register options on `TBaseCommand` and read their values from `Context`.
 - An empty command name creates the root (default) action.
 - `CreateCLIApplication` constructs the application and registers its root.
 - `App.Execute` parses arguments, validates options, handles built-ins, and
   dispatches the command. `Halt` passes the returned exit code to the shell.
+
+## Run the same application twice
+
+For an in-process test, replace `Halt(App.Execute);` above with these lines.
+Pass only the arguments after the executable name.
+
+```pascal
+  if App.Run(['--name', 'Ada']) <> 0 then Halt(1);
+  Halt(App.Run([]));
+```
+
+You should see `Hello, Ada!` followed by `Hello, World!`. Each call gets
+a fresh execution context. The second call uses the registered default.
+Fields you add to the command object itself survive both calls.
 
 Next, choose whether your application should remain a root command or grow
 into [named or nested commands](commands.md). For common variations, go to

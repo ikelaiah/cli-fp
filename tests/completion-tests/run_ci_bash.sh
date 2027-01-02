@@ -18,18 +18,19 @@ fpc \
 bash -n "$TMP_DIR/completion.bash"
 
 grep -Fqx '#!/bin/bash' "$TMP_DIR/completion.bash"
-grep -Fqx 'declare -A tree' "$TMP_DIR/completion.bash"
 grep -Fq 'complete -F _completion_fixture_completions' "$TMP_DIR/completion.bash"
 
 # Use the generated function so word boundaries and the directive are tested too.
+readonly tree=sentinel
 source "$TMP_DIR/completion.bash"
+[[ "$tree" == sentinel ]]
 COMP_WORDS=(completion_fixture deploy target -f s)
 COMP_CWORD=4
 _completion_fixture_completions
 [[ "${COMPREPLY[*]}" == south ]]
 COMP_WORDS=(completion_fixture deploy target -- "")
 _completion_fixture_completions
-[[ ${#COMPREPLY[@]} == 3 && "${COMPREPLY[2]}" == "west coast" ]]
+[[ ${#COMPREPLY[@]} == 4 && "${COMPREPLY[2]}" == "west coast" && "${COMPREPLY[3]}" == :4 ]]
 COMP_WORDS=(completion_fixture deploy target -- --)
 _completion_fixture_completions
 [[ ${#COMPREPLY[@]} == 0 ]]

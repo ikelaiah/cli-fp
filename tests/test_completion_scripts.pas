@@ -26,7 +26,6 @@ type
   published
     procedure Test_RootParameterCompletion;
     procedure MixedCaseNestedCommandPreservesFlagOrder;
-    procedure BashTreePreservesShortOnlySpacing;
     procedure Test_CandidateCompletionBehaviour;
     procedure Test_DirectiveCompletionBehaviour;
     procedure Test_ApplicationScriptOutputContract;
@@ -77,31 +76,6 @@ begin
       Candidates.Free;
     end;
     AssertEquals(0, App.Run(['REPO', 'Show', '-n', 'Ada']));
-  finally
-    App.Free;
-  end;
-end;
-
-procedure TCompletionScriptTests.BashTreePreservesShortOnlySpacing;
-var
-  Root, Child: TCompletionFixtureCommand;
-  App: TTestApplication;
-  Script: TCompletionScript;
-begin
-  Root := TCompletionFixtureCommand.Create('', 'Default');
-  App := TTestApplication.Create('tool', '1.0', Root);
-  try
-    Root.AddStringParameter('-n', '', 'Name');
-    Child := TCompletionFixtureCommand.Create('show', 'Show details');
-    Child.AddFlag('', '--quiet', 'Quiet');
-    Child.AddStringParameter('-o', '', 'Output');
-    App.RegisterCommand(Child);
-    Script := RenderBashCompletionScript('tool', [Child], Root,
-      'tool', '/bin/tool', False);
-    AssertEquals('tree[''__root__|params'']='' -n --help --help-complete ' +
-      '--version --completion-file --completion-file-pwsh -h -v''', Script[3]);
-    AssertEquals('tree[''show|params'']=''--quiet  -o --help -h --version -v''',
-      Script[5]);
   finally
     App.Free;
   end;
@@ -351,57 +325,36 @@ end;
 
 procedure TCompletionScriptTests.Test_BashRenderingContract;
 var
-  Deploy, Target: TCompletionFixtureCommand;
-  Commands: array of ICommand;
   Script: TCompletionScript;
 begin
-  Deploy := TCompletionFixtureCommand.Create('deploy', 'Deploy an application');
-  try
-    Deploy.AddStringParameter('-o', '--output', 'Output file');
-    Target := TCompletionFixtureCommand.Create('target', 'Manage targets');
-    Deploy.AddSubCommand(Target);
-    SetLength(Commands, 1);
-    Commands[0] := Deploy;
+  Script := RenderBashCompletionScript('my app$unsafe',
+    'tool''s app.exe', 'C:\Program Files\tool''s app.exe', True);
 
-    Script := RenderBashCompletionScript('my app$unsafe', Commands, nil,
-      'tool''s app.exe', 'C:\Program Files\tool''s app.exe', True);
-
-    AssertScriptEquals('Bash completion script', [
-      '#!/bin/bash',
-      'declare -A tree',
-      'tree[''__root__|subcommands'']=''deploy''',
-      'tree[''__root__|params'']=''--help --help-complete --version --completion-file --completion-file-pwsh -h -v''',
-      'tree[''deploy|subcommands'']=''target''',
-      'tree[''deploy|params'']=''--output -o --help -h --version -v''',
-      'tree[''deploy target|subcommands'']=''''',
-      'tree[''deploy target|params'']=''--help -h --version -v''',
-      '',
-      '_my_app_unsafe_completions()',
-      '{',
-      '  local cur args out directive comp executable',
-      '  executable=''C:\Program Files\tool''"''"''s app.exe''',
-      '  cur="${COMP_WORDS[COMP_CWORD]}"',
-      '  args=("${COMP_WORDS[@]:1:COMP_CWORD-1}" "$cur")',
-      '  out=$("$executable" __complete "${args[@]}")',
-      '  directive="${out##*$''\n''}"',
-      '  echo "[DEBUG] word count=${#args[@]} directive=$directive" >&2',
-      '  COMPREPLY=()',
-      '  while IFS= read -r comp; do',
-      '    [[ -z "$comp" || "$comp" == "$directive" ]] && continue',
-      '    [[ "$comp" == "$cur"* ]] && COMPREPLY+=("$comp")',
-      '  done <<< "$out"',
-      '  if (( ${#COMPREPLY[@]} == 0 )) && [[ "$directive" == :0 ]]; then',
-      '    compopt -o default 2>/dev/null || :',
-      '  fi',
-      '  return 0',
-      '}',
-      'complete -F _my_app_unsafe_completions -- ''tool''"''"''s app.exe''',
-      'complete -F _my_app_unsafe_completions -- ''./tool''"''"''s app.exe'''
-    ], Script);
-
-  finally
-    SetLength(Commands, 0);
-  end;
+  AssertScriptEquals('Bash completion script', [
+    '#!/bin/bash',
+    '',
+    '_my_app_unsafe_completions()',
+    '{',
+    '  local cur args out directive comp executable',
+    '  executable=''C:\Program Files\tool''"''"''s app.exe''',
+    '  cur="${COMP_WORDS[COMP_CWORD]}"',
+    '  args=("${COMP_WORDS[@]:1:COMP_CWORD-1}" "$cur")',
+    '  out=$("$executable" __complete "${args[@]}")',
+    '  directive="${out##*$''\n''}"',
+    '  echo "[DEBUG] word count=${#args[@]} directive=$directive" >&2',
+    '  COMPREPLY=()',
+    '  while IFS= read -r comp; do',
+    '    [[ -z "$comp" ]] && continue',
+    '    [[ "$comp" == "$cur"* ]] && COMPREPLY+=("$comp")',
+    '  done <<< "${out%"$directive"}"',
+    '  if (( ${#COMPREPLY[@]} == 0 )) && [[ "$directive" == :0 ]]; then',
+    '    compopt -o default 2>/dev/null || :',
+    '  fi',
+    '  return 0',
+    '}',
+    'complete -F _my_app_unsafe_completions -- ''tool''"''"''s app.exe''',
+    'complete -F _my_app_unsafe_completions -- ''./tool''"''"''s app.exe'''
+  ], Script);
 end;
 
 procedure TCompletionScriptTests.Test_PowerShellRenderingContract;
@@ -425,21 +378,11 @@ begin
     '  $argsList = @($words | Select-Object -Skip 1)',
     '  if ($line.EndsWith(" ")) { $argsList += "" }',
     '$cliFpExecutable = ''C:\Program Files\tool''''s app.exe''',
-    '  $out = & $cliFpExecutable __complete @argsList 2>$null',
-    '  if (-not $out) { return @() }',
-    '  # Extract directive and candidates',
-    '  $directive = 0',
-    '  $candidates = @()',
-    '  foreach ($line in $out) {',
-    '    if ($line -match "^:([0-9]+)$") {',
-    '      $directive = [int]$Matches[1]',
-    '    } else {',
-    '      $candidates += $line',
-    '    }',
-    '  }',
+    '  $out = @(& $cliFpExecutable __complete @argsList 2>$null)',
+    '  if ($out.Count -lt 2 -or $out[-1] -notmatch "^:([0-9]+)$") { return @() }',
+    '  $directive = [int]$Matches[1]',
     '  $results = @()',
-    '  if ($candidates.Count -eq 0) { return @() }',
-    '  foreach ($c in $candidates) {',
+    '  foreach ($c in $out[0..($out.Count - 2)]) {',
     '    # Skip empty candidates',
     '    if ([string]::IsNullOrWhiteSpace($c)) { continue }',
     '    # Filter by prefix',

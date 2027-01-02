@@ -2,10 +2,6 @@
 # Then in PowerShell:
 #   . ./myapp-completion.ps1
 # To make it permanent, add the above line to your $PROFILE
-# Usage: ./SimpleDemo.exe --completion-file-pwsh > myapp-completion.ps1
-# Then in PowerShell:
-#   . ./myapp-completion.ps1
-# To make it permanent, add the above line to your $PROFILE
 # PowerShell argument completer for SimpleDemo.exe
 
 $scriptBlock = {
@@ -14,21 +10,12 @@ $scriptBlock = {
   $words = $line -split " +" | Where-Object { $_ -ne '' }
   $argsList = @($words | Select-Object -Skip 1)
   if ($line.EndsWith(" ")) { $argsList += "" }
-  $out = & "./SimpleDemo.exe" __complete @argsList 2>$null
-  if (-not $out) { return @() }
-  # Extract directive and candidates
-  $directive = 0
-  $candidates = @()
-  foreach ($line in $out) {
-    if ($line -match "^:([0-9]+)$") {
-      $directive = [int]$Matches[1]
-    } else {
-      $candidates += $line
-    }
-  }
+$cliFpExecutable = './SimpleDemo.exe'
+  $out = @(& $cliFpExecutable __complete @argsList 2>$null)
+  if ($out.Count -lt 2 -or $out[-1] -notmatch "^:([0-9]+)$") { return @() }
+  $directive = [int]$Matches[1]
   $results = @()
-  if ($candidates.Count -eq 0) { return @() }
-  foreach ($c in $candidates) {
+  foreach ($c in $out[0..($out.Count - 2)]) {
     # Skip empty candidates
     if ([string]::IsNullOrWhiteSpace($c)) { continue }
     # Filter by prefix
@@ -44,15 +31,15 @@ $scriptBlock = {
 }
 
 # Register for all common invocation patterns
-Register-ArgumentCompleter -CommandName "SimpleDemo.exe" -ScriptBlock $scriptBlock
-Register-ArgumentCompleter -CommandName "SimpleDemo" -ScriptBlock $scriptBlock
-Register-ArgumentCompleter -CommandName "./SimpleDemo.exe" -ScriptBlock $scriptBlock
-Register-ArgumentCompleter -CommandName ".\SimpleDemo.exe" -ScriptBlock $scriptBlock
-Register-ArgumentCompleter -CommandName ".\\SimpleDemo.exe" -ScriptBlock $scriptBlock
+Register-ArgumentCompleter -CommandName 'SimpleDemo.exe' -ScriptBlock $scriptBlock
+Register-ArgumentCompleter -CommandName 'SimpleDemo' -ScriptBlock $scriptBlock
+Register-ArgumentCompleter -CommandName './SimpleDemo.exe' -ScriptBlock $scriptBlock
+Register-ArgumentCompleter -CommandName '.\SimpleDemo.exe' -ScriptBlock $scriptBlock
+Register-ArgumentCompleter -CommandName '.\\SimpleDemo.exe' -ScriptBlock $scriptBlock
 
 # Try -Native flag if PowerShell 7+
 if ($PSVersionTable.PSVersion.Major -ge 7) {
-  Register-ArgumentCompleter -Native -CommandName "SimpleDemo" -ScriptBlock {
+  Register-ArgumentCompleter -Native -CommandName 'SimpleDemo' -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     & $scriptBlock $wordToComplete $commandAst $cursorPosition
   }
