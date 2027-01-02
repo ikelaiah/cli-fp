@@ -1,7 +1,8 @@
 {
   "schema_version": 1,
-  "current": "2.0.0-beta.2",
+  "current": "2.0.0-beta.3",
   "versions": [
+    {"release": "2.0.0-beta.3", "source_ref": "v2.0.0-beta.3"},
     {"release": "2.0.0-beta.2", "source_ref": "v2.0.0-beta.2"},
     {"release": "2.0.0-beta.1", "source_ref": "v2.0.0-beta.1"},
     {"release": "2.0.0-alpha.3", "source_ref": "v2.0.0-alpha.3"},

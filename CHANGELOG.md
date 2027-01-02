@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Beta.3 keeps the public Pascal API and generated project format unchanged.
+  Dispatch and parsing share zero-based argument indexes. All help screens
+  share one renderer lifecycle.
+- The generator identifies groups during parent validation and writes root,
+  group and leaf command units through one template.
+- Bash and PowerShell CI now check Boolean suggestions using the generated
+  scripts. Retired duplicate manual probes and the old Bash debug renderer.
+
 ## [2.0.0-beta.2] - 2027-01-02
 
 ### Changed
