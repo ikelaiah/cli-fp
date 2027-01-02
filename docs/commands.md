@@ -260,11 +260,18 @@ Each variadic value occupies its own index. Iterate from zero through
 4. For generated projects, [upgrade the user-owned units](codegen.md#upgrade-a-generated-1x-project).
    Even a leaf stub from v1.10.0 can contain a call to the removed `ShowHelp`.
 
-When checking scripts, pass `--help` by itself to request help. Omit it to
-run the command. In v2, `--help=false` also displays help and skips dispatch.
-If you call `__complete` directly, expect enum choices to be filtered by
-the current prefix. For example, typing `f` with choices `normal|formal`
-returns only `formal` before the directive.
+### Check existing scripts
+
+| What to check | Behaviour in v2 |
+| --- | --- |
+| Help aliases | Rename user options such as `-H` before registration. `-h` and `--help` are reserved in every letter case. After command selection, `--help=false` also displays help. Omit it to run the command. |
+| Standalone `--` | Ends option processing. A trailing `--` can now allow a valid command to run. A following `--help` is literal input. Use `--name=--` to pass the delimiter as an option value. |
+| Unexpected arguments | Errors identify the position instead of printing the supplied value. Check the exit status before relying on diagnostic text. |
+| Direct `__complete` calls | Commands and enum choices are filtered by prefix. For example, typing `f` with choices `normal` and `formal` returns only `formal` before the directive. |
+| Boolean defaults | `TryGetOption` reports whether a value resolved. An omitted `AddFlag` normally resolves to the string `false`. Compare the string with `true` before enabling an action. |
+
+For a worked comparison of v1.10.0 and v2, see the
+[BB10 MultiTool migration check](https://github.com/ikelaiah/cli-fp/blob/main/tests/migration/README.md).
 
 ### Upgrading from alpha.3 to beta.1
 

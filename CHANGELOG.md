@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Release candidate
+
+- v2.0.0-rc.1 keeps the beta.3 runtime and generator unchanged. The
+  [1.x migration guide](docs/commands.md#migrating-from-1x) now covers
+  case-insensitive help, literal arguments and completion filtering.
+- Added an optional [offline migration check](tests/migration/README.md)
+  using the raw command tree from BB10 MultiTool.
+
 ## [2.0.0-beta.3] - 2027-01-02
 
 ### Changed
