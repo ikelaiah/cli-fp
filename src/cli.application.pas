@@ -103,6 +103,8 @@ uses
   CLI.Internal.Commands, CLI.Internal.CompletionScripts, CLI.Internal.Text, CLI.Validation;
 
 type
+  THelpMode = (hmGeneral, hmCommand, hmComplete);
+
   { Each Run owns one invocation, including its parser storage and output. }
   TInvocation = class
   private
@@ -110,7 +112,7 @@ type
     FCurrentCommand: ICommand;  // Currently executing command
     FPositions: TStringList;
     FParsedParams: TStringList; // Parsed command-line parameters
-    FParamStartIndex: Integer;  // Index where command parameters start
+    FParamStartIndex: Integer;  // Zero-based index after the command path
     FArguments: TStringArray;   // Current arguments, excluding the executable
     WriteOutput, WriteErrorOutput: TCLIWriter;
 
@@ -130,18 +132,10 @@ type
     { Returns the typed command path, such as "repo clone". }
     function CurrentCommandPath: string;
 
-    function CreateHelpRenderer: TCLIHelpRenderer;
-
     { Parses command-line arguments into FParsedParams
       Handles both --param=value and -p value formats }
     function ParseCommandLine: Boolean;
     procedure WriteParserTrace(const Text: string);
-
-    { Returns the current number of arguments. }
-    function ArgumentCount: Integer;
-
-    { Returns a one-based argument, or an empty string when out of range. }
-    function ArgumentAt(const Index: Integer): string;
 
     { Executes using the arguments already stored in FArguments. }
     function ExecuteArguments: Integer;
@@ -159,15 +153,10 @@ type
     { Parses, validates, and executes FCurrentCommand. }
     function ExecuteCurrentCommand: Integer;
 
-    { Shows general help with command list and global options }
-    procedure ShowHelp;
+    procedure ShowHelp(Mode: THelpMode = hmGeneral);
 
     { Shows application version }
     procedure ShowVersion;
-
-    { Shows detailed help for a specific command
-      @param Command The command to show help for }
-    procedure ShowCommandHelp(const Command: ICommand);
 
     { Finds a command by name
       @param Name The command name to find
@@ -177,9 +166,6 @@ type
     { Reports the first parsed option the current command does not define
       @returns True if every option is known }
     function OptionsAreKnown: Boolean;
-
-    { Shows complete help for all commands. }
-    procedure ShowCompleteHelp;
 
     { Hidden completion entrypoint handler (invoked when first arg is '__complete') }
     procedure HandleCompletion;
@@ -272,14 +258,8 @@ var
   i: Integer;
 begin
   Result := '';
-  for i := 1 to FParamStartIndex - 1 do
-    Result := Trim(Result + ' ' + ArgumentAt(i));
-end;
-
-function TInvocation.CreateHelpRenderer: TCLIHelpRenderer;
-begin
-  Result := TCLIHelpRenderer.Create(FApp.FName, FApp.FVersion, ProgramName, FApp.FRootCommand,
-    FApp.CommandSnapshot, WriteOutput);
+  for i := 0 to FParamStartIndex - 1 do
+    Result := Trim(Result + ' ' + FArguments[i]);
 end;
 
 destructor TCLIApplication.Destroy;
@@ -346,18 +326,6 @@ begin
   end;
 end;
 
-function TInvocation.ArgumentCount: Integer;
-begin
-  Result := Length(FArguments);
-end;
-
-function TInvocation.ArgumentAt(const Index: Integer): string;
-begin
-  if (Index < 1) or (Index > ArgumentCount) then
-    Exit('');
-  Result := FArguments[Index - 1];
-end;
-
 { Handles completion, help, version, and shell-script requests. }
 function TInvocation.HandleGlobalRequest: Boolean;
 
@@ -372,35 +340,35 @@ function TInvocation.HandleGlobalRequest: Boolean;
 begin
   Result := True;
 
-  if ArgumentAt(1) = '__complete' then
+  if FArguments[0] = '__complete' then
   begin
     HandleCompletion;
     Exit;
   end;
 
-  if IsHelpFlag(ArgumentAt(1)) then
+  if IsHelpFlag(FArguments[0]) then
   begin
     ShowHelp;
     Exit;
   end;
 
-  if ArgumentAt(1) = '--help-complete' then
+  if FArguments[0] = '--help-complete' then
   begin
-    ShowCompleteHelp;
+    ShowHelp(hmComplete);
     Exit;
   end;
 
-  if SameText(ArgumentAt(1), '-v') or SameText(ArgumentAt(1), '--version') then
+  if SameText(FArguments[0], '-v') or SameText(FArguments[0], '--version') then
   begin
     ShowVersion;
     Exit;
   end;
 
-  if ArgumentAt(1) = '--completion-file' then
+  if FArguments[0] = '--completion-file' then
   begin
-    if (ArgumentCount > 1) and
-      ((Pos('.bashrc', LowerCase(ArgumentAt(2))) > 0) or
-       (Pos('.bash_profile', LowerCase(ArgumentAt(2))) > 0)) then
+    if (Length(FArguments) > 1) and
+      ((Pos('.bashrc', LowerCase(FArguments[1])) > 0) or
+       (Pos('.bash_profile', LowerCase(FArguments[1])) > 0)) then
     begin
       WriteErrorOutput('Warning: Do NOT write completion scripts directly to .bashrc or .bash_profile! Source them instead to avoid polluting your shell config.', ccYellow, True);
       WriteErrorOutput('Example:');
@@ -413,7 +381,7 @@ begin
     Exit;
   end;
 
-  if ArgumentAt(1) = '--completion-file-pwsh' then
+  if FArguments[0] = '--completion-file-pwsh' then
   begin
     WriteScript(RenderPowerShellCompletionScript(ExtractFileName(ParamStr(0)),
       ParamStr(0)));
@@ -431,20 +399,23 @@ var
   Names: specialize TArray<string>;
 begin
   Result := False;
-  CmdName := ArgumentAt(1);
+  CmdName := FArguments[0];
 
   if StartsStr('-', CmdName) or (FApp.FCommands.Count = 0) then
   begin
     FCurrentCommand := FApp.FRootCommand;
-    FParamStartIndex := 1;
+    FParamStartIndex := 0;
   end
   else
+  begin
     FCurrentCommand := FindCommand(CmdName);
+    FParamStartIndex := 1;
+  end;
 
   if not Assigned(FCurrentCommand) then
   begin
     Names := CommandNames(FApp.CommandSnapshot);
-    if FParamStartIndex = 1 then
+    if FParamStartIndex = 0 then
       WriteError('No command specified')
     else
     begin
@@ -456,9 +427,9 @@ begin
     Exit;
   end;
 
-  while FParamStartIndex <= ArgumentCount do
+  while FParamStartIndex < Length(FArguments) do
   begin
-    SubCmdName := ArgumentAt(FParamStartIndex);
+    SubCmdName := FArguments[FParamStartIndex];
     if StartsStr('-', SubCmdName) or (FCurrentCommand = FApp.FRootCommand) then Break;
     Children := FCurrentCommand.SubCommands;
     if Length(Children) = 0 then Break;
@@ -483,15 +454,14 @@ end;
 function TInvocation.CurrentCommandIsGroup: Boolean;
 begin
   Result := (FCurrentCommand <> FApp.FRootCommand) and
-    (Length(FCurrentCommand.SubCommands) > 0) and (FParamStartIndex = 2);
+    (Length(FCurrentCommand.SubCommands) > 0) and (FParamStartIndex = 1);
 end;
 
 function TInvocation.ExecuteArguments: Integer;
 begin
   Result := 0;
-  FParamStartIndex := 2;
 
-  if ArgumentCount = 0 then
+  if Length(FArguments) = 0 then
   begin
     if not Assigned(FApp.FRootCommand) then
     begin
@@ -499,7 +469,7 @@ begin
       Exit;
     end;
     FCurrentCommand := FApp.FRootCommand;
-    FParamStartIndex := 1;
+    FParamStartIndex := 0;
     Exit(ExecuteCurrentCommand);
   end;
 
@@ -512,7 +482,7 @@ begin
     rqHelp:
       begin
         if FCurrentCommand = FApp.FRootCommand then ShowHelp
-        else ShowCommandHelp(FCurrentCommand);
+        else ShowHelp(hmCommand);
         Exit;
       end;
   end;
@@ -532,7 +502,7 @@ begin
     Exit(1);
   if CurrentCommandIsGroup and (FPositions.Count = 0) then
   begin
-    ShowCommandHelp(FCurrentCommand);
+    ShowHelp(hmCommand);
     Exit(0);
   end;
 
@@ -545,7 +515,7 @@ begin
   end;
   if FCurrentCommand is TGroupCommand then
   begin
-    ShowCommandHelp(FCurrentCommand);
+    ShowHelp(hmCommand);
     Exit(0);
   end;
 
@@ -619,25 +589,18 @@ begin
   Result := True;
 end;
 
-procedure TInvocation.ShowHelp;
+procedure TInvocation.ShowHelp(Mode: THelpMode);
 var
   Renderer: TCLIHelpRenderer;
 begin
-  Renderer := CreateHelpRenderer;
+  Renderer := TCLIHelpRenderer.Create(FApp.FName, FApp.FVersion, ProgramName,
+    FApp.FRootCommand, FApp.CommandSnapshot, WriteOutput);
   try
-    Renderer.ShowGeneral;
-  finally
-    Renderer.Free;
-  end;
-end;
-
-procedure TInvocation.ShowCommandHelp(const Command: ICommand);
-var
-  Renderer: TCLIHelpRenderer;
-begin
-  Renderer := CreateHelpRenderer;
-  try
-    Renderer.ShowCommand(Command, CurrentCommandPath);
+    case Mode of
+      hmGeneral: Renderer.ShowGeneral;
+      hmCommand: Renderer.ShowCommand(FCurrentCommand, CurrentCommandPath);
+      hmComplete: Renderer.ShowComplete;
+    end;
   finally
     Renderer.Free;
   end;
@@ -646,18 +609,6 @@ end;
 procedure TInvocation.ShowVersion;
 begin
   WriteOutput(FApp.FName + ' version ' + FApp.FVersion);
-end;
-
-procedure TInvocation.ShowCompleteHelp;
-var
-  Renderer: TCLIHelpRenderer;
-begin
-  Renderer := CreateHelpRenderer;
-  try
-    Renderer.ShowComplete;
-  finally
-    Renderer.Free;
-  end;
 end;
 
 function CreateCLIApplication(const Name, Version: string): ICLIApplication;
@@ -677,7 +628,7 @@ var
   Candidates: TStringList;
 begin
   // Drop the hidden __complete verb, retaining any trailing empty token.
-  Candidates := CompleteCLI(Copy(FArguments, 1, ArgumentCount - 1),
+  Candidates := CompleteCLI(Copy(FArguments, 1, High(FArguments)),
     FApp.FRootCommand, FApp.CommandSnapshot);
   try
     for i := 0 to Candidates.Count - 1 do

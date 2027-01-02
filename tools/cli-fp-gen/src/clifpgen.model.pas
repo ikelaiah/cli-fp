@@ -51,12 +51,14 @@ type
     FName: string;
     FDescription: string;
     FParentPath: string;
+    FIsGroup: Boolean;
     FParameters, FArguments: TParameterSpecList;
   public
     constructor Create;
     destructor Destroy; override;
     property Name: string read FName write FName;
     property Description: string read FDescription write FDescription;
+    property IsGroup: Boolean read FIsGroup write FIsGroup; // Derived during validation
     property ParentPath: string read FParentPath write FParentPath; // slash-delimited, empty for root
     property Arguments: TParameterSpecList read FArguments;
     property Parameters: TParameterSpecList read FParameters;

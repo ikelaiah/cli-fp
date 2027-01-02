@@ -31,6 +31,7 @@ type
     procedure TestNonObjectParameterReportsItsLocation;
     procedure TestMalformedParameterDoesNotLeakOwnedSpecs;
     procedure TestRootCommandSpecRoundTrips;
+    procedure TestGroupStatusFollowsChildren;
     procedure TestArgumentDefinitions;
     procedure TestMalformedArguments;
     procedure TestShortOnlyParameterIsAccepted;
@@ -383,6 +384,26 @@ begin
     ValidateProjectSpec(Spec);
     AddCommand(Spec, 'child', 'run');
     AssertValidationFails(Spec, 'parent command');
+  finally
+    Spec.Free;
+  end;
+end;
+
+procedure TCodegenTests.TestGroupStatusFollowsChildren;
+var
+  Spec: TProjectSpec;
+  Parent, Child: TCommandSpec;
+begin
+  Spec := NewValidSpec;
+  try
+    Child := AddCommand(Spec, 'show', 'repo');
+    Parent := AddCommand(Spec, 'repo');
+    ValidateProjectSpec(Spec);
+    AssertTrue(Parent.IsGroup);
+    AssertFalse(Child.IsGroup);
+    Child.ParentPath := '';
+    ValidateProjectSpec(Spec);
+    AssertFalse(Parent.IsGroup);
   finally
     Spec.Free;
   end;
