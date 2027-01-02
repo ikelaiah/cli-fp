@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The v2.0.0-beta.1 Bash script asks the executable for completions without
+  copying the command tree into a global shell variable. The public Pascal
+  API is unchanged from alpha.3.
+
+### Fixed
+
+- Bash and PowerShell retain enum values such as `:4` that look like the
+  final completion directive. Regenerate and reload both scripts to upgrade.
+- The documentation build includes v2 prereleases in the version selector
+  and keeps v1.10.0 as the default landing page.
+
 ## [2.0.0-alpha.3] - 2027-01-02
 
 ### Added

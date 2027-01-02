@@ -123,6 +123,9 @@ try {
     const pwsh = run(exe, ['--completion-file-pwsh']);
     assert.equal(pwsh.match(/^# Usage:/gm)?.length, 1);
   }
+  const [quickStart, twoRuns] = blocks('docs/getting-started.md', 'pascal');
+  const repeated = compile(quickStart.replace('  Halt(App.Execute);', twoRuns));
+  assert.equal(run(repeated, [], temp).replace(/\r\n/g, '\n'), 'Hello, Ada!\nHello, World!\n');
   const how = blocks('docs/how-to.md', 'pascal');
   const greet = compile(program(how[0], how[1]));
   expect(greet, ['greet'], 'Hello, World!');

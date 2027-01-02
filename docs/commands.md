@@ -262,6 +262,13 @@ Each variadic value occupies its own index. Iterate from zero through
    parents that call `ShowHelp` with `TGroupCommand` and remove their overrides.
    Keep custom nested handlers on `TBaseCommand`.
 
+### Upgrading from alpha.3 to beta.1
+
+Keep your command declarations and handlers. Rebuild the executable, then
+[regenerate and reload your shell completion scripts](completion.md).
+The Bash script no longer declares a global `tree` variable. Both shells
+preserve enum values that look like completion directives.
+
 ### Upgrading from alpha.1
 
 - Rename user options that match `-h` or `--help` in any letter case. Update

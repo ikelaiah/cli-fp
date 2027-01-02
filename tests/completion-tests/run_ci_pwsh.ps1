@@ -38,6 +38,12 @@ try {
     throw "Generated PowerShell completion script did not parse: $($ParseErrors | Out-String)"
   }
 
+  . $GeneratedScript
+  $Results = @(& $scriptBlock ':' 'completion_fixture deploy target -- :' 4)
+  if ($Results.Count -ne 1 -or $Results[0].CompletionText -ne ':4') {
+    throw "Expected the literal :4 candidate before the final directive"
+  }
+
   $Content = Get-Content -LiteralPath $GeneratedScript -Raw
   if ($Content -notmatch 'Register-ArgumentCompleter -CommandName') {
     throw "Generated PowerShell completion script lacks completer registration"

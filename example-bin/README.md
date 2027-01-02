@@ -17,7 +17,8 @@ executables are not committed; local example builds place their output here.
 
 ## Shell Completion Scripts
 
-Pre-generated completion scripts for the examples:
+These portable samples use relative paths. Run them from `example-bin/` after
+building the examples. Generate your own scripts for use from other directories.
 
 ### Bash Completion
 - `simpledemo_completion.bash` - SimpleDemo Bash completion
@@ -31,6 +32,7 @@ source simpledemo_completion.bash
 
 ### PowerShell Completion
 - `simpledemo_completion.ps1` - SimpleDemo PowerShell completion
+- `subcommanddemo_completion.ps1` - SubCommandDemo PowerShell completion
 
 **Usage:**
 ```powershell

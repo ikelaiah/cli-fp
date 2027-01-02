@@ -48,10 +48,12 @@ def main() -> None:
                 )
                 print(f"{version.release} — {result.page_count} pages")
         (output / "versions.json").write_bytes((root / "docs/versions.json").read_bytes())
-        target = f"{manifest.current}/index.html"
+        # DocSprout checks current against HEAD, even on prerelease tags.
+        stable = next(v.release for v in manifest.versions if "-" not in v.release)
+        target = f"{stable}/index.html"
         (output / "index.html").write_text(
             f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={target}">'
-            f'<a href="{target}">Open {manifest.current} documentation</a>\n', encoding="utf-8",
+            f'<a href="{target}">Open {stable} documentation</a>\n', encoding="utf-8",
         )
 
 

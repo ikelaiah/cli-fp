@@ -250,7 +250,7 @@ application introduces, or broader `Exception` only where useful recovery or
 context is possible.
 
 Applications receive `-h`/`--help`, `--help-complete`, and `-v`/`--version`.
-In alpha.2, registering `-h`, `--help` or any case variant raises
+Since alpha.2, registering `-h`, `--help` or any case variant raises
 `EArgumentException`. These flags request help at every command level.
 Since v1.6.1, `-v`/`--version` are reserved case-insensitively throughout command
 trees. Used as options, they print the application version, return 0, and skip

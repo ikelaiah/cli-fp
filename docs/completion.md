@@ -8,7 +8,13 @@ Built-in completion supplies commands, subcommands, options, Boolean values,
 and enum values; it does not currently support dynamic application callbacks.
 The generated shell function calls the application's internal `__complete`
 entrypoint, so candidates always reflect the command tree in the executable
-that generated the script.
+at the recorded path. Only the final line of its response is a directive.
+For example, if the last two lines are both `:4`, the first is a candidate
+and the second tells the shell to skip file completion.
+
+Regenerate and reload scripts when you move the executable or upgrade the
+shell integration. Changing the registered commands alone requires only
+rebuilding the executable at the same path.
 
 ## Bash
 

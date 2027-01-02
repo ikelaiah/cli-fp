@@ -31,7 +31,12 @@ docsprout audit --strict
 python tools/build-docs.py
 ```
 
-Open `build/docs-site/index.html`. The builder checks the release manifest
+Keep `docs/versions.json` ordered newest first. Set `current` to the tag's
+version, including its prerelease suffix, so DocSprout can verify HEAD.
+Open `build/docs-site/index.html` and confirm it redirects to the first
+stable version. Check that the new version is available in the selector.
+
+The builder checks the release manifest
 and renders each tag with DocSprout. In v1.5.4, v1.6.0 and v1.6.1, some
 guides link to Markdown files outside the published navigation. The builder
 points those links at the matching GitHub tag in temporary copies only.

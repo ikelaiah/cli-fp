@@ -9,8 +9,10 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 ## v2.0.0 — Make Execution State Explicit
 
-Alpha.3 adds positional arguments and the `--` terminator. Next, qualify
-the v2 API against existing projects and verify the migration guide.
+Beta.1 keeps the alpha.3 public API, simplifies shell completion and tests
+repeated invocations from the getting-started guide. Before a release
+candidate, verify the migration on an external 1.x application and review
+compatibility reports.
 See the [accepted design and migration plan](docs/decisions/ADR-003-execution-context.md).
 
 ## Released
