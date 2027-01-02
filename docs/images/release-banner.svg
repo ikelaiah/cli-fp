@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg"
      width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="title desc">
   <!-- Edit title, version and headline for each release. Adapt demo and desc together. Export a versioned PNG. -->
-  <title id="title">cli-fp v2.0.0-beta.1 — Leaner shell completion</title>
-  <desc id="desc">Tab completes repo commands and nested remote actions.</desc>
+  <title id="title">cli-fp v2.0.0-beta.2 — Simpler option lookup</title>
+  <desc id="desc">Hello uses the default greeting, then greets Bob because the last name option wins.</desc>
   <defs>
     <linearGradient id="sky" x2="1" y2=".3">
       <stop stop-color="#030a19"/><stop offset=".55" stop-color="#071938"/><stop offset="1" stop-color="#211446"/>
@@ -24,8 +24,8 @@
     <path d="M76 137l43 42-43 42M119 227h53" fill="none" stroke="url(#blue)" stroke-width="19"/>
     <text x="183" y="221" font-size="118" font-weight="bold" letter-spacing="-7" fill="#f5f8ff">cli-<tspan fill="url(#blue)">fp</tspan></text>
     <rect x="509" y="154" width="231" height="53" rx="26.5" fill="#2a2151" stroke="#ac8aff" stroke-width="1.5"/>
-    <text id="version" x="624.5" y="188" font-family="DejaVu Sans Mono, monospace" font-size="22" font-weight="bold" text-anchor="middle" fill="#dfceff">v2.0.0-beta.1</text>
-    <text id="headline" x="65" y="313" font-size="35" font-weight="bold" letter-spacing="-1" fill="#f4f7ff">Leaner shell completion</text>
+    <text id="version" x="624.5" y="188" font-family="DejaVu Sans Mono, monospace" font-size="22" font-weight="bold" text-anchor="middle" fill="#dfceff">v2.0.0-beta.2</text>
+    <text id="headline" x="65" y="313" font-size="35" font-weight="bold" letter-spacing="-1" fill="#f4f7ff">Simpler option lookup</text>
   </g>
   <g id="demo" transform="translate(770 51)" font-family="DejaVu Sans Mono, monospace" font-size="23">
     <rect x="0" y="10" width="445" height="298" rx="21" fill="#020718" opacity=".5"/>
@@ -34,12 +34,12 @@
     <circle cx="51" cy="26" r="6" fill="#ffbc39"/>
     <circle cx="72" cy="26" r="6" fill="#20d8a1"/>
     <path d="M1 51H444" stroke="#253562"/>
-    <text x="417" y="33" text-anchor="end" font-size="17" fill="#9bb5e4">shell completion</text>
+    <text x="417" y="33" text-anchor="end" font-size="17" fill="#9bb5e4">option aliases</text>
     <g font-size="22" fill="#edf5ff">
-      <text x="26" y="103"><tspan fill="#48d6ff">$</tspan> tool repo c<tspan fill="#ffc058">[Tab]</tspan></text>
-      <text x="26" y="144" fill="#79efd4">tool repo clone</text>
-      <text x="26" y="212"><tspan fill="#48d6ff">$</tspan> tool repo remote a<tspan fill="#ffc058">[Tab]</tspan></text>
-      <text x="26" y="253" fill="#79efd4">tool repo remote add</text>
+      <text x="26" y="103"><tspan fill="#48d6ff">$</tspan> ./Hello</text>
+      <text x="26" y="144" fill="#79efd4">Hello, World!</text>
+      <text x="26" y="212"><tspan fill="#48d6ff">$</tspan> ./Hello --name Ada <tspan fill="#ffc058">-n Bob</tspan></text>
+      <text x="26" y="253" fill="#79efd4">Hello, Bob!</text>
     </g>
   </g>
 </svg>

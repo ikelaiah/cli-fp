@@ -18,6 +18,7 @@ See the [accepted design and migration plan](docs/decisions/ADR-003-execution-co
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v2.0.0-beta.2 | 2027-01-02 | Simpler option lookup and a tested 1.x migration guide (prerelease) |
 | v2.0.0-beta.1 | 2027-01-02 | Leaner shell completion and versioned prerelease docs (prerelease) |
 | v2.0.0-alpha.3 | 2027-01-02 | Typed positional arguments and the `--` terminator (prerelease) |
 | v2.0.0-alpha.2 | 2027-01-01 | Separate output streams and removal of legacy hooks (prerelease) |

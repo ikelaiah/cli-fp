@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-beta.2] - 2027-01-02
+
 ### Changed
 
 - Beta.2 resolves aliases with a simpler reverse scan and builds the list
@@ -838,7 +840,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-beta.1...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-beta.2...HEAD
+[2.0.0-beta.2]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-beta.1...v2.0.0-beta.2
 [2.0.0-beta.1]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.3...v2.0.0-beta.1
 [2.0.0-alpha.3]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.2...v2.0.0-alpha.3
 [2.0.0-alpha.2]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.1...v2.0.0-alpha.2
