@@ -15,8 +15,6 @@ function SplitAllowedValues(const AllowedValues: string): TStringList;
 { Return a validated snapshot, or nil and the first diagnostic. }
 function BuildContext(const Command: ICommand; const Parsed, Positions: TStrings;
   out Problem: string): IExecutionContext;
-function TryGetParameterValue(const Param: ICommandParameter;
-  const ParsedParams: TStrings; out Value: string): Boolean;
 { Returns the flag that best identifies Param in messages: long, else short. }
 function DisplayFlag(const Param: ICommandParameter): string;
 
@@ -61,45 +59,24 @@ function TryGetParameterValue(const Param: ICommandParameter;
   const ParsedParams: TStrings; out Value: string): Boolean;
 var
   Index: Integer;
+  Flag: string;
 begin
   Value := '';
-  Result := False;
-  if not Assigned(Param) or not Assigned(ParsedParams) then
-    Exit;
-
-  // The parser preserves occurrence order across both aliases. Compare
-  // explicitly so custom parameter receivers need not configure TStrings.
-  Index := ParsedParams.Count - 1;
-  while Index >= 0 do
+  // An empty occurrence still wins over earlier values of either alias.
+  for Index := ParsedParams.Count - 1 downto 0 do
   begin
-    if ((Param.LongFlag <> '') and
-        SameText(ParsedParams.Names[Index], Param.LongFlag)) or
-       ((Param.ShortFlag <> '') and
-        SameText(ParsedParams.Names[Index], Param.ShortFlag)) then
-      Break;
-    Dec(Index);
-  end;
-
-  if Index <> -1 then
-  begin
+    Flag := ParsedParams.Names[Index];
+    if not (SameText(Flag, Param.LongFlag) or SameText(Flag, Param.ShortFlag)) then
+      Continue;
     Value := ParsedParams.ValueFromIndex[Index];
-    if Param.ParamType = ptBoolean then
-    begin
-      if Value = '' then
-        Value := 'true';
-      Exit(True);
-    end;
-    if Value <> '' then
-      Exit(True);
+    if (Value = '') and (Param.ParamType = ptBoolean) then
+      Value := 'true';
+    Break;
   end;
-
-  if Param.DefaultValue <> '' then
-  begin
+  if Value = '' then
     Value := Param.DefaultValue;
-    Exit(True);
-  end;
-
-  if Param.ParamType = ptBoolean then
+  Result := Value <> '';
+  if not Result and (Param.ParamType = ptBoolean) then
     Value := 'false';
 end;
 

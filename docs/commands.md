@@ -257,10 +257,14 @@ Each variadic value occupies its own index. Iterate from zero through
    Assert the exit code and handler results. The application no longer exposes
    `CurrentCommand` or `ParsedParams`. Register commands with `RegisterCommand`
    and use `Length(App.Commands)` to inspect the concrete application's snapshot.
-4. Use the matching generator and review its dry run. Regeneration preserves
-   user-owned stubs, so edit existing handlers by hand. Replace help-only
-   parents that call `ShowHelp` with `TGroupCommand` and remove their overrides.
-   Keep custom nested handlers on `TBaseCommand`.
+4. For generated projects, [upgrade the user-owned units](codegen.md#upgrade-a-generated-1x-project).
+   Even a leaf stub from v1.10.0 can contain a call to the removed `ShowHelp`.
+
+When checking scripts, pass `--help` by itself to request help. Omit it to
+run the command. In v2, `--help=false` also displays help and skips dispatch.
+If you call `__complete` directly, expect enum choices to be filtered by
+the current prefix. For example, typing `f` with choices `normal|formal`
+returns only `formal` before the directive.
 
 ### Upgrading from alpha.3 to beta.1
 

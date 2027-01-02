@@ -63,7 +63,8 @@ For example, `SubCommandDemo repo clone --help` shows help even though
 1. `ParseCommandLine` records every option occurrence, including empty
    values, in command-line order. It collects positional tokens separately.
    A syntax error returns 1.
-2. `OptionsAreKnown` rejects unknown flags. A named top-level parent with
+2. `OptionsAreKnown` checks aliases against the selected command. It builds
+   a suggestion list only for the first unknown flag. A named top-level parent with
    no selected child shows help and returns 0 before required-value checks.
 3. `BuildContext` resolves each parameter once, checks required values and
    validates the effective strings. `ArgumentError` checks positional values

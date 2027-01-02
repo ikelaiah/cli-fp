@@ -81,8 +81,7 @@ begin
   if not Context.TryGetOption('--path', Path) then
     Path := GetCurrentDir;
 
-  // Get bare flag value (true if flag is present)
-  Bare := Context.TryGetOption('--bare', BareValue);
+  Bare := Context.TryGetOption('--bare', BareValue) and SameText(BareValue, 'true');
 
   // Display operation details in color
   TConsole.WriteLn('Initializing repository...', ccCyan);

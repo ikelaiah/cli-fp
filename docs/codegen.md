@@ -167,6 +167,41 @@ The defaults are `string`, required and non-variadic. Use any parameter kind
 except `flag`. Arguments have no flag aliases or defaults. Only enums take
 choices. See [registration rules](commands.md#positional-arguments).
 
+## Upgrade a generated 1.x project
+
+1. Commit your edits and build the v2 generator. From the project directory,
+   run `cli_fp_gen generate --project . --dry-run`, then repeat without
+   `--dry-run`. Leave off `--force` to preserve your command units. A skipped
+   file can still need source changes.
+2. In `src/commands/*.pas`, add `CLI.Interfaces` to the interface uses list.
+   Change both the declaration and implementation of each handler to take
+   `const Context: IExecutionContext`. Keep `override` on the declaration.
+   Replace `GetParameterValue` with `Context.TryGetOption`.
+3. Remove the generated `if Length(SubCommands) > 0` block that calls
+   `ShowHelp`, even in leaf commands. For a parent that only shows help,
+   inherit from `TGroupCommand` and delete its `Execute` declaration and
+   implementation. Keep custom handlers on `TBaseCommand`.
+4. Rebuild with `fpc -B` and your usual unit paths. Check default values,
+   repeated aliases, help, invalid input and the exit codes your scripts use.
+
+For the [minimal project](#a-minimal-root-command-project), the migrated
+implementation in `src/commands/Hello_RootCommand.pas` can look like this.
+
+```pascal
+function TRootCommand.Execute(const Context: IExecutionContext): Integer;
+var
+  PersonName: string;
+begin
+  Context.TryGetOption('--name', PersonName);
+  WriteLn('Hello, ', PersonName, '!');
+  Result := 0;
+end;
+```
+
+Run `Hello` for `Hello, World!` and `Hello --name Ada -n Bob` for
+`Hello, Bob!`. See the [migration guide](commands.md#migrating-from-1x)
+for reserved flags and help behaviour.
+
 ## Safe regeneration
 
 `init` refuses to replace an existing spec unless given `--force`.

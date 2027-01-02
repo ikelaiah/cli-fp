@@ -105,8 +105,10 @@ end;
 ```
 
 Use `TryStrToFloat` for a float and `SameText(RawValue, 'true')` for an
-explicit Boolean. This string-based lookup is a current API boundary, not an
-indication that validation was skipped.
+explicit Boolean. The result of `TryGetOption` tells you whether a value
+was resolved. With `AddFlag`, even an omitted option has a value because
+its default is `'false'`. Check the returned string to decide whether to
+enable the feature.
 
 ## How options appear in help
 
