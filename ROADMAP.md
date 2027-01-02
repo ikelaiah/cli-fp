@@ -19,6 +19,7 @@ See the [accepted design and migration plan](docs/decisions/ADR-003-execution-co
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v2.0.0-rc.1 | 2027-01-02 | First release candidate and independent 1.x migration check (prerelease) |
 | v2.0.0-beta.3 | 2027-01-02 | Simpler dispatch, help and project generation (prerelease) |
 | v2.0.0-beta.2 | 2027-01-02 | Simpler option lookup and a tested 1.x migration guide (prerelease) |
 | v2.0.0-beta.1 | 2027-01-02 | Leaner shell completion and versioned prerelease docs (prerelease) |

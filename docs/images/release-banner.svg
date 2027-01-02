@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg"
      width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="title desc">
   <!-- Edit title, version and headline for each release. Adapt demo and desc together. Export a versioned PNG. -->
-  <title id="title">cli-fp v2.0.0-beta.3 — Leaner runtime and generator</title>
-  <desc id="desc">All 477 command comparisons matched beta.2. A 124-command project generated identical files.</desc>
+  <title id="title">cli-fp v2.0.0-rc.1 — First release candidate</title>
+  <desc id="desc">Of 49 BB10 MultiTool raw command checks, 42 matched v1.10.0 and seven confirmed expected changes.</desc>
   <defs>
     <linearGradient id="sky" x2="1" y2=".3">
       <stop stop-color="#030a19"/><stop offset=".55" stop-color="#071938"/><stop offset="1" stop-color="#211446"/>
@@ -24,8 +24,8 @@
     <path d="M76 137l43 42-43 42M119 227h53" fill="none" stroke="url(#blue)" stroke-width="19"/>
     <text x="183" y="221" font-size="118" font-weight="bold" letter-spacing="-7" fill="#f5f8ff">cli-<tspan fill="url(#blue)">fp</tspan></text>
     <rect x="509" y="154" width="231" height="53" rx="26.5" fill="#2a2151" stroke="#ac8aff" stroke-width="1.5"/>
-    <text id="version" x="624.5" y="188" font-family="DejaVu Sans Mono, monospace" font-size="22" font-weight="bold" text-anchor="middle" fill="#dfceff">v2.0.0-beta.3</text>
-    <text id="headline" x="65" y="313" font-size="35" font-weight="bold" letter-spacing="-1" fill="#f4f7ff">Leaner runtime and generator</text>
+    <text id="version" x="624.5" y="188" font-family="DejaVu Sans Mono, monospace" font-size="22" font-weight="bold" text-anchor="middle" fill="#dfceff">v2.0.0-rc.1</text>
+    <text id="headline" x="65" y="313" font-size="35" font-weight="bold" letter-spacing="-1" fill="#f4f7ff">First release candidate</text>
   </g>
   <g id="demo" transform="translate(770 51)" font-family="DejaVu Sans Mono, monospace" font-size="23">
     <rect x="0" y="10" width="445" height="298" rx="21" fill="#020718" opacity=".5"/>
@@ -34,12 +34,12 @@
     <circle cx="51" cy="26" r="6" fill="#ffbc39"/>
     <circle cx="72" cy="26" r="6" fill="#20d8a1"/>
     <path d="M1 51H444" stroke="#253562"/>
-    <text x="417" y="33" text-anchor="end" font-size="17" fill="#9bb5e4">compared with beta.2</text>
+    <text x="417" y="33" text-anchor="end" font-size="17" fill="#9bb5e4">BB10 MultiTool · Linux</text>
     <g font-size="22" fill="#edf5ff">
-      <text x="26" y="103"><tspan fill="#48d6ff">›</tspan> Command behaviour
-      <text x="26" y="144" fill="#79efd4">477 of 477 matched</text>
-      <text x="26" y="212"><tspan fill="#48d6ff">›</tspan> 124-command project
-      <text x="26" y="253" fill="#79efd4">Byte-identical files</text>
+      <text x="26" y="103"><tspan fill="#48d6ff">›</tspan> 49 migration checks</text>
+      <text x="26" y="144" fill="#79efd4">42 matched v1.10.0</text>
+      <text x="26" y="212"><tspan fill="#48d6ff">›</tspan> 7 expected differences</text>
+      <text x="26" y="253" fill="#79efd4">All 7 verified</text>
     </g>
   </g>
 </svg>
