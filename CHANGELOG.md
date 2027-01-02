@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-beta.3] - 2027-01-02
+
 ### Changed
 
 - Beta.3 keeps the public Pascal API and generated project format unchanged.
@@ -850,7 +852,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with quick start guide
 - System requirements and compatibility information
 
-[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-beta.2...HEAD
+[Unreleased]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-beta.3...HEAD
+[2.0.0-beta.3]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-beta.2...v2.0.0-beta.3
 [2.0.0-beta.2]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-beta.1...v2.0.0-beta.2
 [2.0.0-beta.1]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.3...v2.0.0-beta.1
 [2.0.0-alpha.3]: https://github.com/ikelaiah/cli-fp/compare/v2.0.0-alpha.2...v2.0.0-alpha.3

@@ -9,16 +9,16 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 ## v2.0.0 — Make Execution State Explicit
 
-Beta.3 is a maintenance release. Keep the public API and generated output
-stable while simplifying dispatch, help and project generation. RC.1 is
-postponed pending this review, an independent 1.x application migration
-and a check for compatibility reports.
+Beta.3 simplified dispatch, help and project generation while keeping the
+public API and generated output stable. RC.1 remains postponed pending
+an independent 1.x application migration and a review of compatibility reports.
 See the [accepted design and migration plan](docs/decisions/ADR-003-execution-context.md).
 
 ## Released
 
 | Version | Date | Theme |
 | --- | --- | --- |
+| v2.0.0-beta.3 | 2027-01-02 | Simpler dispatch, help and project generation (prerelease) |
 | v2.0.0-beta.2 | 2027-01-02 | Simpler option lookup and a tested 1.x migration guide (prerelease) |
 | v2.0.0-beta.1 | 2027-01-02 | Leaner shell completion and versioned prerelease docs (prerelease) |
 | v2.0.0-alpha.3 | 2027-01-02 | Typed positional arguments and the `--` terminator (prerelease) |
