@@ -46,7 +46,7 @@ begin
   TConsole.ResetColors;
 end.
 """)
-    subprocess.run(['fpc', '-B', '-MObjFPC', '-Scghi', f'-Fu{library}', 'bb10mt.lpr'],
+    subprocess.run(['fpc', '-B', '-MObjFPC', '-Scghi', '-FU.', f'-Fu{library}', 'bb10mt.lpr'],
                    cwd=directory, check=True)
     return directory / 'bb10mt'
 
