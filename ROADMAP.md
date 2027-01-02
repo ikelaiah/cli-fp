@@ -9,9 +9,10 @@ Finished work is in the [changelog](CHANGELOG.md).
 
 ## v2.0.0 — Make Execution State Explicit
 
-Beta.3 simplified dispatch, help and project generation while keeping the
-public API and generated output stable. RC.1 remains postponed pending
-an independent 1.x application migration and a review of compatibility reports.
+RC.1 freezes the beta.3 runtime and generator. The
+[independent migration check](tests/migration/README.md) covers two real
+BB10 MultiTool handlers on Linux. Before stable, review RC feedback for
+unexpected changes in command selection, exit codes and output.
 See the [accepted design and migration plan](docs/decisions/ADR-003-execution-context.md).
 
 ## Released
